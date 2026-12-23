@@ -6,7 +6,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Dialog Swipe – Unsere Mission</title>
   <link rel="stylesheet" href="style.css?v=2">
-  <script type="module" src="app.mjs?v=2"></script>
+  <script type="module" src="app.mjs?v=3"></script>
 </head>
 <body>
   <main class="game">
@@ -17,12 +17,14 @@
     </header>
     <section class="setup" aria-label="Karten und Lesetempo">
       <label>Datei lokal öffnen <input id="file" type="file" accept=".json,application/json" aria-describedby="privacy"></label>
-      <p class="small" id="privacy">Datei und Urteile bleiben in diesem Tab. Beim Neuladen beginnt das Spiel neu.</p>
+      <p class="small" id="privacy">Das Missionsdeck ist öffentlich. Lokal geöffnete Dateien und deine Urteile bleiben in diesem Tab.</p>
+      <p class="small" id="loading" role="status">Missionsdeck wird geladen …</p>
+      <p id="deck-error" role="alert" hidden></p>
       <p id="error" role="alert" hidden></p>
       <label class="speed" for="speed">Lesetempo <output id="speed-value" for="speed">30 Zeichen/s</output></label>
       <input id="speed" type="range" min="5" max="80" value="30" step="5">
     </section>
-    <section aria-label="Spielrunde" id="round">
+    <section aria-label="Spielrunde" id="round" hidden>
       <div class="hud"><span id="deck"></span><span id="progress" role="status"></span></div>
       <article class="card" id="card" aria-labelledby="chapter">
         <h2 class="eyebrow" id="chapter" tabindex="-1"></h2>

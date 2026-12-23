@@ -1,6 +1,6 @@
 # Dialog Swipe
 
-Ein Browser-Spiel zur Passung und Relevanz eines Texts für unsere Mission. Das Demo-Deck verwendet ausschließlich erfundene Texte und Werte.
+Ein Browser-Spiel zur Passung und Relevanz eines Texts für unsere Mission. Standardmäßig lädt das Spiel das zur Veröffentlichung freigegebene Missionsdeck. Wenn es nicht geladen werden kann, zeigt das Spiel einen Hinweis und bietet eine Demo mit erfundenen Inhalten an.
 
 1. Lesetempo auf 5–80 Zeichen pro Sekunde einstellen. Der Text erscheint Zeichen für Zeichen. Bei systemweit reduzierter Bewegung erscheint er sofort.
 2. Pro Karte zuerst die Passung und danach die Relevanz bewerten. Auf der Wischleiste nach links für die niedrigste Stufe, nach oben für die mittlere und nach rechts für die höchste wischen. Buttons und Pfeiltasten funktionieren ebenfalls.
@@ -12,6 +12,6 @@ Ein Browser-Spiel zur Passung und Relevanz eines Texts für unsere Mission. Das 
 
 ## Betrieb
 
-GitHub Pages kann direkt aus dem Stamm von `main` veröffentlichen. Nur die öffentlichen Projektdateien veröffentlichen; private Decks niemals ins Repository legen. Falls das Spiel lokal per HTTP-Server getestet wird, nur die öffentlichen Projektdateien bereitstellen, nicht einen Ordner mit privaten Decks.
+GitHub Pages veröffentlicht aus dem Stamm von `main`. `mission-cards.json` enthält nur die freigegebenen Kapitel, Texte und Wahrscheinlichkeiten sowie neue Karten-IDs. Die Originaldatei und lokale Decks nicht veröffentlichen. Beim lokalen HTTP-Test nur die öffentlichen Projektdateien bereitstellen.
 
 Tests: `node --test game.test.mjs`.

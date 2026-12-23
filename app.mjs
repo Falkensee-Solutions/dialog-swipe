@@ -21,9 +21,9 @@ let cards, source, index, answers, totals;
 let glyphs, shown, remaining, last, frame, gesture;
 let importId = 0;
 
-function start(deck, isDemo) {
+function start(deck, deckSource) {
   cards = deck;
-  source = isDemo ? 'Demo · erfundene Werte' : 'Lokale Karten';
+  source = deckSource;
   index = 0;
   totals = dimensions.map(() => ({ matches: 0, comparable: 0 }));
   el('deck').textContent = source;
@@ -166,7 +166,7 @@ el('next').addEventListener('click', () => {
 });
 
 el('restart').addEventListener('click', () => {
-  start(cards, source.startsWith('Demo'));
+  start(cards, source);
   el('chapter').focus();
 });
 
@@ -180,7 +180,8 @@ el('file').addEventListener('change', async event => {
   try {
     const deck = parseDeck(await file.text());
     if (id !== importId) return;
-    start(deck, false);
+    start(deck, 'Lokale Karten');
+    el('deck-error').hidden = true;
     el('chapter').focus();
   } catch (error) {
     if (id !== importId) return;
@@ -202,7 +203,7 @@ for (const button of voteButtons) {
 
 document.addEventListener('keydown', event => {
   const vote = Object.hasOwn(keys, event.key) ? keys[event.key] : null;
-  if (vote === null || answers.length === dimensions.length || el('round').hidden || event.altKey || event.ctrlKey || event.metaKey ||
+  if (vote === null || el('round').hidden || answers.length === dimensions.length || event.altKey || event.ctrlKey || event.metaKey ||
       event.target.closest('input, textarea, select, [contenteditable], #reading')) return;
   event.preventDefault();
   if (!event.repeat) judge(vote);
@@ -222,4 +223,22 @@ zone.addEventListener('pointerup', event => {
   if (vote !== null) judge(vote);
 });
 
-start(parseDeck(demo), true);
+async function loadPublicDeck() {
+  try {
+    const response = await fetch(new URL('./mission-cards.json', import.meta.url));
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const deck = parseDeck(await response.text());
+    if (!cards) start(deck, 'Öffentliches Missionsdeck');
+  } catch (error) {
+    if (!cards) {
+      console.error('Missionsdeck konnte nicht geladen werden:', error);
+      el('deck-error').textContent = 'Das Missionsdeck konnte nicht geladen werden. Stattdessen kannst du die Demo spielen oder eine Datei lokal öffnen.';
+      el('deck-error').hidden = false;
+      start(parseDeck(demo), 'Demo · erfundene Werte');
+    }
+  } finally {
+    el('loading').hidden = true;
+  }
+}
+
+loadPublicDeck();
