@@ -1,4 +1,4 @@
-import { compare, dimensions, parseDeck, splitText, swipeVote } from './game.mjs';
+import { compare, dimensions, parseDeck, splitText, swipeVote } from './game.mjs?v=2';
 
 const el = id => document.getElementById(id);
 const arrows = ['←', '↑', '→'];
