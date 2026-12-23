@@ -1,0 +1,50 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import worker from './index.mjs';
+
+const env = {
+  APP_URL: 'https://example.com/game/', RESULTS_REPO: 'owner/private',
+  OAUTH_CLIENT_ID: 'test-client', OAUTH_CLIENT_SECRET: 'test-secret',
+  RESULTS_TOKEN: 'fake-token', SESSION_SECRET: 'test-session-secret'
+};
+const backend = 'https://api.example.org';
+
+test('signs in, stores both judgments under the GitHub ID, and resumes without overwriting', async t => {
+  let file;
+  let writes = 0;
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    if (url.endsWith('/access_token')) return Response.json({ access_token: 'fake-login' });
+    if (url.endsWith('/user')) return Response.json({ id: 42, login: 'player' });
+    if (url.endsWith('/repos/owner/private')) return Response.json({ private: true });
+    assert.ok(url.endsWith('/owner/private/contents/votes/42.json'));
+    if (init.method === 'PUT') {
+      writes++;
+      file = { content: JSON.parse(init.body).content, sha: 'test-sha' };
+      return Response.json({});
+    }
+    return file ? Response.json(file) : new Response(null, { status: 404 });
+  });
+
+  const nonce = 'a'.repeat(64);
+  const login = await worker.fetch(new Request(`${backend}/login?nonce=${nonce}`), env);
+  const state = new URL(login.headers.get('Location')).searchParams.get('state');
+  const callback = `${backend}/callback?code=code&state=${state}`;
+  const denied = await worker.fetch(new Request(callback), env);
+  assert.match(denied.headers.get('Location'), /#login-error$/);
+  const auth = await worker.fetch(new Request(callback, {
+    headers: { Cookie: login.headers.get('Set-Cookie').split(';')[0] }
+  }), env);
+  const token = new URLSearchParams(new URL(auth.headers.get('Location')).hash.slice(1)).get('session');
+  const call = (path, { method = 'GET', vote, bearer = token } = {}) => worker.fetch(new Request(`${backend}${path}`, {
+    method, headers: { Origin: 'https://example.com', Authorization: `Bearer ${bearer}` },
+    body: vote ? JSON.stringify(vote) : undefined
+  }), env);
+  assert.equal((await call('/votes', { bearer: `${token}a` })).status, 401);
+  assert.deepEqual(await (await call('/votes')).json(), { login: 'player', votes: {} });
+  assert.equal((await call('/votes/mission-992', { method: 'PUT', vote: { fit: 'teil', relevance: 'hoch' } })).status, 400);
+  const vote = { fit: 'teil', relevance: 'hoch' };
+  assert.deepEqual(await (await call('/votes/mission-1', { method: 'PUT', vote })).json(), vote);
+  assert.deepEqual(await (await call('/votes/mission-1', { method: 'PUT', vote: { fit: 'voll', relevance: 'keine' } })).json(), vote);
+  assert.equal(writes, 1);
+  assert.deepEqual(await (await call('/votes')).json(), { login: 'player', votes: { 'mission-1': vote } });
+});

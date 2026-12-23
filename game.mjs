@@ -26,6 +26,7 @@ export function parseDeck(json) {
     }
     ids.add(card.id);
     return {
+      id: card.id,
       text: card.text,
       chapter: typeof card.chapter === 'string' ? card.chapter : '',
       ...Object.fromEntries(dimensions.map(({ key, options }) => [key, readScores(card.model?.[key], options)]))

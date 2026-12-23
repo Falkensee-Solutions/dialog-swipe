@@ -14,4 +14,13 @@ Ein Browser-Spiel zur Passung und Relevanz eines Texts für unsere Mission. Stan
 
 GitHub Pages veröffentlicht aus dem Stamm von `main`. `mission-cards.json` enthält nur die freigegebenen Kapitel, Texte und Wahrscheinlichkeiten sowie neue Karten-IDs. Die Originaldatei und lokale Decks nicht veröffentlichen. Beim lokalen HTTP-Test nur die öffentlichen Projektdateien bereitstellen.
 
-Tests: `node --test game.test.mjs`.
+Tests: `node --test game.test.mjs worker/index.test.mjs`.
+
+### Automatisches Speichern aktivieren
+
+1. In `worker/` mit Wrangler bei Cloudflare anmelden (`npx wrangler login`) und `npx wrangler deploy` ausführen, um die `workers.dev`-Adresse zu erhalten.
+2. Eine GitHub OAuth App mit der Seitenadresse als Homepage und `https://<worker>.workers.dev/callback` als Callback registrieren. Es werden keine zusätzlichen Nutzer-OAuth-Scopes angefordert.
+3. Im Cloudflare-Dashboard oder mit `npx wrangler secret put <NAME>` die Worker-Secrets `OAUTH_CLIENT_ID`, `OAUTH_CLIENT_SECRET`, `SESSION_SECRET` (zufällig, mindestens 32 Bytes) und `RESULTS_TOKEN` hinterlegen. Letzteres ist ein Fine-grained GitHub-Token nur für das private `dialog-swipe-results`-Repository mit **Contents: Read and write**.
+4. Nach Prüfung des Workers seine HTTPS-Adresse ohne abschließenden Slash in `meta[name="results-api"]` in `index.html` eintragen und die Seite veröffentlichen. Ohne diese Adresse bleibt der GitHub-Login ausgeblendet.
+
+Nach der Anmeldung speichert das Spiel beide Urteile je Missionskarte unter der unveränderlichen GitHub-Nutzer-ID. Eine bereits gespeicherte Antwort wird nicht überschrieben. Beim Laden werden gespeicherte Karten übersprungen und die Übereinstimmungen beider Skalen angezeigt. Importierte Karten und Gasturteile werden nicht übertragen. Ausstehende Urteile erst nach der Speicherbestätigung als gespeichert betrachten.

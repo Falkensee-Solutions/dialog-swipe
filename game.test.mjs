@@ -6,9 +6,9 @@ test('imports scores and preserves cards with missing or invalid values without 
   const fit = { nicht: .1, teil: .2, voll: .7 };
   const relevance = { keine: .1, gering: .7, hoch: .2 };
   const card = { id: 'one', text: '<example>', model: { fit, relevance } };
-  assert.deepEqual(parseDeck(JSON.stringify({ version: 1, cards: [card] })), [{ text: '<example>', chapter: '', fit, relevance }]);
+  assert.deepEqual(parseDeck(JSON.stringify({ version: 1, cards: [card] })), [{ id: 'one', text: '<example>', chapter: '', fit, relevance }]);
   const invalid = { ...card, model: { fit: { nicht: .1, teil: .2, voll: .5 }, relevance } };
-  assert.deepEqual(parseDeck(JSON.stringify({ version: 1, cards: [invalid] })), [{ text: '<example>', chapter: '', fit: null, relevance }]);
+  assert.deepEqual(parseDeck(JSON.stringify({ version: 1, cards: [invalid] })), [{ id: 'one', text: '<example>', chapter: '', fit: null, relevance }]);
   assert.throws(() => parseDeck(JSON.stringify({ version: 1, cards: [card, card] })), /Karte 2/);
 });
 

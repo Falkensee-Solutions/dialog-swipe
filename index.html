@@ -3,10 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://dialog-swipe-api.maphtalith.workers.dev; base-uri 'none'; form-action 'none'">
+  <meta name="results-api" content="https://dialog-swipe-api.maphtalith.workers.dev">
   <title>Dialog Swipe – Unsere Mission</title>
   <link rel="stylesheet" href="style.css?v=2">
-  <script type="module" src="app.mjs?v=3"></script>
+  <script type="module" src="app.mjs?v=4"></script>
 </head>
 <body>
   <main class="game">
@@ -16,8 +17,14 @@
       <p>Bewerte Passung und Relevanz für unsere Mission. Erst nach beiden Urteilen siehst du die gespeicherten Decision-Lines-Wahrscheinlichkeiten.</p>
     </header>
     <section class="setup" aria-label="Karten und Lesetempo">
+      <div id="account" hidden>
+        <button type="button" id="login">Mit GitHub anmelden</button>
+        <button type="button" id="logout" hidden>Abmelden</button>
+        <p id="account-status" role="status"></p>
+        <p id="saved-summary"></p>
+      </div>
       <label>Datei lokal öffnen <input id="file" type="file" accept=".json,application/json" aria-describedby="privacy"></label>
-      <p class="small" id="privacy">Das Missionsdeck ist öffentlich. Lokal geöffnete Dateien und deine Urteile bleiben in diesem Tab.</p>
+      <p class="small" id="privacy">Das Missionsdeck ist öffentlich. Lokal geöffnete Dateien und Gasturteile bleiben in diesem Tab.</p>
       <p class="small" id="loading" role="status">Missionsdeck wird geladen …</p>
       <p id="deck-error" role="alert" hidden></p>
       <p id="error" role="alert" hidden></p>
@@ -50,6 +57,8 @@
       <section class="result" id="result" aria-labelledby="result-title" hidden>
         <h2 id="result-title" tabindex="-1"></h2>
         <div id="comparisons"></div>
+        <p id="save-status" role="status"></p>
+        <button id="retry" type="button" hidden>Erneut speichern</button>
         <button id="next" type="button">Nächste Karte →</button>
       </section>
     </section>
