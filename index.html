@@ -6,8 +6,8 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://dialog-swipe-api.maphtalith.workers.dev; base-uri 'none'; form-action 'none'">
   <meta name="results-api" content="https://dialog-swipe-api.maphtalith.workers.dev">
   <title>Dialog Swipe – Unsere Mission</title>
-  <link rel="stylesheet" href="style.css?v=2">
-  <script type="module" src="app.mjs?v=4"></script>
+  <link rel="stylesheet" href="style.css?v=5">
+  <script type="module" src="app.mjs?v=5"></script>
 </head>
 <body>
   <main class="game">
@@ -39,27 +39,22 @@
           <p id="text" aria-hidden="true"></p>
           <p id="accessible-text" class="sr-only"></p>
         </div>
-        <div class="swipe-zone" aria-hidden="true">← &nbsp; Hier wischen &nbsp; ↑ &nbsp; →</div>
       </article>
       <div class="reading-tools" id="reading-tools">
         <button id="play" type="button">Pause</button>
         <button id="reveal" type="button">Ganz anzeigen</button>
       </div>
-      <div id="judgment">
-        <h3 id="question" tabindex="-1"></h3>
-        <div class="moves" id="moves" role="group" aria-labelledby="question">
-          <button type="button" data-vote="0"></button>
-          <button type="button" data-vote="1"></button>
-          <button type="button" data-vote="2"></button>
+      <section class="result" aria-labelledby="result-title">
+        <h2 id="result-title" tabindex="-1">Dein Urteil</h2>
+        <div id="scales"></div>
+        <div id="judgment">
+          <p class="small">Setze beide Punkte. 50 ist vorbelegt, bis du die Regler verstellst.</p>
+          <p class="swipe-zone" aria-hidden="true">↑ Hier nach oben wischen und abgeben</p>
+          <button id="submit" type="button">Urteil abgeben</button>
         </div>
-      </div>
-      <p class="small" id="hint">Auf der Wischleiste starten oder Pfeiltasten bzw. Buttons nutzen. Im Textfeld bleiben längere Texte scrollbar.</p>
-      <section class="result" id="result" aria-labelledby="result-title" hidden>
-        <h2 id="result-title" tabindex="-1"></h2>
-        <div id="comparisons"></div>
         <p id="save-status" role="status"></p>
         <button id="retry" type="button" hidden>Erneut speichern</button>
-        <button id="next" type="button">Nächste Karte →</button>
+        <button id="next" type="button" hidden>Nächste Karte →</button>
       </section>
     </section>
     <section class="result" id="finished" hidden>

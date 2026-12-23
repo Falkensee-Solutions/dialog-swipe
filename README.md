@@ -3,8 +3,8 @@
 Ein Browser-Spiel zur Passung und Relevanz eines Texts für unsere Mission. Standardmäßig lädt das Spiel das zur Veröffentlichung freigegebene Missionsdeck. Wenn es nicht geladen werden kann, zeigt das Spiel einen Hinweis und bietet eine Demo mit erfundenen Inhalten an.
 
 1. Lesetempo auf 5–80 Zeichen pro Sekunde einstellen. Der Text erscheint Zeichen für Zeichen. Bei systemweit reduzierter Bewegung erscheint er sofort.
-2. Pro Karte zuerst die Passung und danach die Relevanz bewerten. Auf der Wischleiste nach links für die niedrigste Stufe, nach oben für die mittlere und nach rechts für die höchste wischen. Buttons und Pfeiltasten funktionieren ebenfalls.
-3. Erst nach beiden Urteilen zeigt das Spiel die gespeicherten Wahrscheinlichkeiten für „Passt nicht“, „Passt teilweise“, „Passt voll“ und für „Nicht relevant“, „Weniger relevant“, „Sehr relevant“. Die Übereinstimmung wird je Dimension anhand des eindeutigen Spitzenwerts berechnet. Gleichstände und fehlende Werte zählen nicht zur Quote.
+2. Passung und Relevanz mit zwei Reglern zwischen 0 und 100 bewerten. Auf der separaten Leiste nach oben wischen oder den Button „Urteil abgeben“ verwenden.
+3. Danach zeigen dieselben Skalen den eigenen Punkt, den Decision-Lines-Schwerpunkt und den Abstand. Der Schwerpunkt ist der gewichtete Mittelwert der Kategorien bei 0, 50 und 100, nicht die wahrscheinlichste Kategorie. Die Originalwerte stehen unter „Wahrscheinlichkeiten“. Fehlende Werte zählen nicht zum durchschnittlichen Abstand.
 
 ## Eigene Karten
 
@@ -23,4 +23,4 @@ Tests: `node --test game.test.mjs worker/index.test.mjs`.
 3. Im Cloudflare-Dashboard oder mit `npx wrangler secret put <NAME>` die Worker-Secrets `OAUTH_CLIENT_ID`, `OAUTH_CLIENT_SECRET`, `SESSION_SECRET` (zufällig, mindestens 32 Bytes) und `RESULTS_TOKEN` hinterlegen. Letzteres ist ein Fine-grained GitHub-Token nur für das private `dialog-swipe-results`-Repository mit **Contents: Read and write**.
 4. Nach Prüfung des Workers seine HTTPS-Adresse ohne abschließenden Slash in `meta[name="results-api"]` in `index.html` eintragen und die Seite veröffentlichen. Ohne diese Adresse bleibt der GitHub-Login ausgeblendet.
 
-Nach der Anmeldung speichert das Spiel beide Urteile je Missionskarte unter der unveränderlichen GitHub-Nutzer-ID. Eine bereits gespeicherte Antwort wird nicht überschrieben. Beim Laden werden gespeicherte Karten übersprungen und die Übereinstimmungen beider Skalen angezeigt. Importierte Karten und Gasturteile werden nicht übertragen. Ausstehende Urteile erst nach der Speicherbestätigung als gespeichert betrachten.
+Nach der Anmeldung speichert das Spiel beide Punkte je Missionskarte unter der unveränderlichen GitHub-Nutzer-ID. Eine bereits gespeicherte Antwort wird nicht überschrieben. Beim Laden werden gespeicherte Karten übersprungen und die durchschnittlichen Abstände beider Skalen angezeigt. Alte Stufen werden dabei als 0, 50 bzw. 100 behandelt. Importierte Karten und Gasturteile werden nicht übertragen. Ausstehende Urteile erst nach der Speicherbestätigung als gespeichert betrachten.

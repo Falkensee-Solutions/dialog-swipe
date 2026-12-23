@@ -7,7 +7,8 @@ const options = { fit: ['nicht', 'teil', 'voll'], relevance: ['keine', 'gering',
 
 const validCard = id => /^mission-[1-9]\d{0,2}$/.test(id) && Number(id.slice(8)) <= 991;
 export function validVote(vote) {
-  return vote && options.fit.includes(vote.fit) && options.relevance.includes(vote.relevance);
+  return Boolean(vote && (Object.entries(options).every(([key, values]) => values.includes(vote[key])) ||
+    Object.keys(options).every(key => Number.isInteger(vote[key]) && vote[key] >= 0 && vote[key] <= 100)));
 }
 
 function git(path, token, init = {}) {

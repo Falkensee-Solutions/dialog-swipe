@@ -46,5 +46,8 @@ test('signs in, stores both judgments under the GitHub ID, and resumes without o
   assert.deepEqual(await (await call('/votes/mission-1', { method: 'PUT', vote })).json(), vote);
   assert.deepEqual(await (await call('/votes/mission-1', { method: 'PUT', vote: { fit: 'voll', relevance: 'keine' } })).json(), vote);
   assert.equal(writes, 1);
-  assert.deepEqual(await (await call('/votes')).json(), { login: 'player', votes: { 'mission-1': vote } });
+  assert.equal((await call('/votes/mission-2', { method: 'PUT', vote: { fit: 101, relevance: 40 } })).status, 400);
+  const points = { fit: 73, relevance: 0 };
+  assert.deepEqual(await (await call('/votes/mission-2', { method: 'PUT', vote: points })).json(), points);
+  assert.deepEqual(await (await call('/votes')).json(), { login: 'player', votes: { 'mission-1': vote, 'mission-2': points } });
 });

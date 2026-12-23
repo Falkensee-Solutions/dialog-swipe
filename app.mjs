@@ -1,16 +1,8 @@
-import { compare, dimensions, parseDeck, splitText, swipeVote } from './game.mjs?v=4';
+import { decisionPosition, dimensions, isSubmitSwipe, parseDeck, splitText, votePosition } from './game.mjs?v=5';
 
 const el = id => document.getElementById(id);
-const arrows = ['←', '↑', '→'];
-const outcomes = {
-  missing: 'Keine gültige gespeicherte Einschätzung verfügbar.',
-  tie: 'Decision Lines hat keinen eindeutigen Spitzenwert. Der Vergleich zählt nicht zur Trefferquote.',
-  match: 'Dein Urteil stimmt mit der stärksten Einschätzung überein.',
-  different: 'Dein Urteil weicht von der stärksten Einschätzung ab.'
-};
-const keys = { ArrowLeft: 0, ArrowUp: 1, ArrowRight: 2 };
-const voteButtons = [...document.querySelectorAll('[data-vote]')];
 const percent = new Intl.NumberFormat('de', { style: 'percent', maximumFractionDigits: 1 });
+const points = new Intl.NumberFormat('de', { maximumFractionDigits: 1 });
 const api = document.querySelector('meta[name="results-api"]').content;
 const publicSource = 'Öffentliches Missionsdeck';
 const demo = JSON.stringify({ version: 1, cards: [
@@ -73,11 +65,22 @@ el('logout').onclick = () => {
 function updateSavedSummary() {
   if (!account || !publicDeck) return;
   const rated = publicDeck.filter(card => Object.hasOwn(account.votes, card.id));
-  const stats = dimensions.map(({ key, label, options }) => {
-    const kinds = rated.map(card => compare(account.votes[card.id][key], card[key], options).kind);
-    return `${label}: ${kinds.filter(kind => kind === 'match').length}/${kinds.filter(kind => kind === 'match' || kind === 'different').length} übereinstimmend`;
+  const stats = dimensions.map((dimension, i) => {
+    const gaps = rated.map(card => gap(card, dimension, account.votes[card.id][dimension.key])).filter(value => value !== null);
+    return formatAverage(i, gaps);
   });
   el('saved-summary').textContent = `${rated.length}/${publicDeck.length} Karten gespeichert. ${stats.join(' · ')}`;
+}
+
+function gap(card, { key, options }, vote) {
+  const model = decisionPosition(card[key], options);
+  const position = votePosition(vote, options);
+  return model === null || position === null ? null : Math.abs(position - model);
+}
+
+function formatAverage(i, gaps) {
+  const { label } = dimensions[i];
+  return gaps.length ? `${label}: Ø ${points.format(gaps.reduce((a, b) => a + b, 0) / gaps.length)} Punkte Abstand` : `${label}: noch kein Vergleich`;
 }
 
 function playableDeck() {
@@ -88,7 +91,7 @@ function start(deck, deckSource) {
   cards = deck;
   source = deckSource;
   index = 0;
-  totals = dimensions.map(() => ({ matches: 0, comparable: 0 }));
+  totals = dimensions.map(() => []);
   el('deck').textContent = source;
   el('round').hidden = false;
   el('finished').hidden = true;
@@ -99,18 +102,19 @@ function start(deck, deckSource) {
 function showCard(focus = true) {
   cancelAnimationFrame(frame);
   frame = null;
-  answers = [];
+  answers = null;
   gesture = null;
   const card = cards[index];
   el('progress').textContent = `Karte ${index + 1} / ${cards.length}`;
   el('chapter').textContent = card.chapter || 'Unsere Mission';
   el('accessible-text').textContent = card.text;
-  el('result').hidden = true;
+  el('result-title').textContent = 'Dein Urteil';
+  el('next').hidden = true;
   el('next').disabled = false;
   el('retry').hidden = true;
   el('save-status').textContent = '';
-  for (const id of ['judgment', 'reading-tools', 'hint']) el(id).hidden = false;
-  showQuestion();
+  for (const id of ['judgment', 'reading-tools']) el(id).hidden = false;
+  el('scales').replaceChildren(...dimensions.map(dimension => scale(dimension)));
   el('text').textContent = '';
   el('reading').scrollTop = 0;
   glyphs = splitText(card.text);
@@ -121,10 +125,83 @@ function showCard(focus = true) {
   if (focus) el('chapter').focus();
 }
 
-function showQuestion() {
-  const { question, options } = dimensions[answers.length];
-  el('question').textContent = `${answers.length + 1}/${dimensions.length} · ${question}`;
-  voteButtons.forEach((button, i) => { button.textContent = `${arrows[i]} ${options[i][1]}`; });
+function element(tag, text, className) {
+  const node = document.createElement(tag);
+  if (text) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+
+function scale({ key, label, options }, vote) {
+  const section = element('section', '', 'scale scale-track');
+  const heading = element('div', '', 'scale-heading');
+  const title = element('h3', label);
+  heading.append(title);
+  section.append(heading);
+  const ticks = element('div', '', 'scale-ticks');
+  ticks.append(...options.map(([, name]) => element('span', name)));
+  if (vote === undefined) {
+    const slider = element('input');
+    Object.assign(slider, { type: 'range', min: '0', max: '100', value: '50', id: `position-${key}` });
+    slider.setAttribute('aria-label', `${label}: ${options[0][1]} bis ${options[2][1]}`);
+    const value = element('output', '50 / 100');
+    value.htmlFor = slider.id;
+    slider.addEventListener('input', () => { value.textContent = `${slider.value} / 100`; });
+    heading.append(value);
+    section.append(slider, ticks);
+    return section;
+  }
+  const scores = cards[index][key];
+  const you = votePosition(vote, options);
+  const model = decisionPosition(scores, options);
+  const modelLabel = source.startsWith('Demo') ? 'Demo' : 'Decision Lines';
+  const legend = element('div', '', 'markers');
+  legend.append(element('span', `● Du: ${points.format(you)} / 100`, 'marker-you'),
+    element('span', model === null ? `${modelLabel}: kein Wert` : `◆ ${modelLabel}: ${points.format(model)} / 100`, 'marker-model'));
+  section.append(legend, markerTrack(you, model), ticks);
+  if (model !== null) {
+    section.append(element('p', `Abstand: ${points.format(Math.abs(you - model))} Punkte`, 'small'));
+    const details = element('details');
+    const list = element('ul');
+    list.append(...options.map(([option, name]) => element('li', `${name}: ${percent.format(scores[option])}`)));
+    details.append(element('summary', 'Wahrscheinlichkeiten'), list);
+    section.append(details);
+  }
+  return section;
+}
+
+function markerTrack(you, model) {
+  const track = element('div', '', 'marker-track');
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('aria-hidden', 'true');
+  const line = (x1, y1, x2, y2, color, width) => {
+    const node = document.createElementNS(svg.namespaceURI, 'line');
+    for (const [key, value] of Object.entries({ x1: `${x1}%`, y1, x2: `${x2}%`, y2, stroke: color, 'stroke-width': width })) {
+      node.setAttribute(key, value);
+    }
+    svg.append(node);
+  };
+  if (model !== null) {
+    line(you, 24, model, 24, '#211830', 4);
+    line(model, 23, model, 40, '#91dfff', 4);
+    const diamond = document.createElementNS(svg.namespaceURI, 'rect');
+    diamond.setAttribute('x', `${model}%`);
+    diamond.setAttribute('y', '40');
+    diamond.setAttribute('width', '8');
+    diamond.setAttribute('height', '8');
+    diamond.setAttribute('class', 'marker-diamond');
+    diamond.setAttribute('fill', '#91dfff');
+    svg.append(diamond);
+  }
+  line(you, 8, you, 25, '#d4ff79', 4);
+  const dot = document.createElementNS(svg.namespaceURI, 'circle');
+  dot.setAttribute('cx', `${you}%`);
+  dot.setAttribute('cy', '8');
+  dot.setAttribute('r', '5');
+  dot.setAttribute('fill', '#d4ff79');
+  svg.append(dot);
+  track.append(svg);
+  return track;
 }
 
 function paint(count) {
@@ -170,32 +247,30 @@ function reveal() {
   finishReading();
 }
 
-function judge(vote) {
-  if (answers.length === dimensions.length || el('round').hidden) return;
-  answers.push(vote);
+function judge() {
+  if (answers || el('round').hidden) return;
+  answers = Object.fromEntries(dimensions.map(({ key }) => [key, el(`position-${key}`).valueAsNumber]));
   reveal();
-  if (answers.length < dimensions.length) {
-    showQuestion();
-    el('question').focus();
-    return;
-  }
+  for (const id of ['judgment', 'reading-tools']) el(id).hidden = true;
+  el('scales').querySelectorAll('input').forEach(input => { input.disabled = true; });
   if (account && source === publicSource) {
-    el('result').hidden = false;
-    el('comparisons').replaceChildren();
     el('result-title').textContent = 'Urteil speichern';
-    el('next').disabled = true;
-    for (const id of ['judgment', 'reading-tools', 'hint']) el(id).hidden = true;
+    el('result-title').focus();
     saveVote();
   } else showComparison();
 }
 
 function showComparison() {
   el('result-title').textContent = 'Dein Urteil im Vergleich';
-  el('comparisons').replaceChildren(...dimensions.map((dimension, i) => comparison(dimension, i)));
+  el('scales').replaceChildren(...dimensions.map((dimension, i) => {
+    const vote = answers[dimension.key];
+    const distance = gap(cards[index], dimension, vote);
+    if (distance !== null) totals[i].push(distance);
+    return scale(dimension, vote);
+  }));
   el('next').textContent = index + 1 === cards.length ? 'Zum Ergebnis →' : 'Nächste Karte →';
-  el('result').hidden = false;
+  el('next').hidden = false;
   el('result-title').focus();
-  for (const id of ['judgment', 'reading-tools', 'hint']) el(id).hidden = true;
 }
 
 async function saveVote() {
@@ -206,9 +281,9 @@ async function saveVote() {
   el('retry').hidden = true;
   el('save-status').textContent = 'Urteil wird gespeichert …';
   try {
-    const vote = Object.fromEntries(dimensions.map(({ key, options }, i) => [key, options[answers[i]][0]]));
-    const saved = await requestVotes(`/votes/${id}`, vote);
-    answers = dimensions.map(({ key, options }) => options.findIndex(([value]) => value === saved[key]));
+    const saved = await requestVotes(`/votes/${id}`, answers);
+    if (dimensions.some(({ key, options }) => votePosition(saved[key], options) === null)) throw new Error('Ungültige Speicherbestätigung.');
+    answers = saved;
     account.votes[id] = saved;
     updateSavedSummary();
     el('save-status').textContent = 'Auf GitHub gespeichert.';
@@ -225,33 +300,6 @@ async function saveVote() {
 }
 el('retry').onclick = saveVote;
 
-function comparison({ key, label, options }, i) {
-  const scores = cards[index][key];
-  const [vote, voteLabel] = options[answers[i]];
-  const { kind, leaders } = compare(vote, scores, options);
-  totals[i].comparable += Number(kind === 'match' || kind === 'different');
-  totals[i].matches += Number(kind === 'match');
-
-  const section = document.createElement('section');
-  const title = document.createElement('h3');
-  title.textContent = `${label}: ${voteLabel}`;
-  const detail = document.createElement('p');
-  const modelLabel = source.startsWith('Demo') ? 'Demo-Spitzenwert' : 'Decision Lines';
-  const leaderText = leaders.length ? `${modelLabel}: ${leaders.map(([, name]) => name).join(' / ')}. ` : '';
-  detail.textContent = leaderText + outcomes[kind];
-  section.append(title, detail);
-  if (scores) {
-    const list = document.createElement('ul');
-    for (const [option, name] of options) {
-      const item = document.createElement('li');
-      item.textContent = `${name}: ${percent.format(scores[option])}`;
-      list.append(item);
-    }
-    section.append(list);
-  }
-  return section;
-}
-
 el('next').addEventListener('click', () => {
   index++;
   if (index < cards.length) {
@@ -262,12 +310,7 @@ el('next').addEventListener('click', () => {
 });
 
 function finishDeck() {
-  const stats = dimensions.map(({ label }, i) => {
-    const { matches, comparable } = totals[i];
-    return comparable
-      ? `${label}: ${matches} von ${comparable} übereinstimmend (${percent.format(matches / comparable)}).`
-      : `${label}: keine vergleichbaren Urteile.`;
-  });
+  const stats = totals.map((gaps, i) => `${formatAverage(i, gaps)}.`);
   el('summary').textContent = cards.length ? `${cards.length} Karten gespielt. ${stats.join(' ')}` : 'Alle Missionskarten sind bereits bewertet.';
   el('restart').hidden = Boolean(account && source === publicSource);
   el('round').hidden = true;
@@ -307,30 +350,20 @@ el('speed').addEventListener('input', event => {
 });
 el('play').addEventListener('click', () => frame === null ? resume() : pause());
 el('reveal').addEventListener('click', reveal);
-for (const button of voteButtons) {
-  button.addEventListener('click', () => judge(Number(button.dataset.vote)));
-}
-
-document.addEventListener('keydown', event => {
-  const vote = Object.hasOwn(keys, event.key) ? keys[event.key] : null;
-  if (vote === null || el('round').hidden || answers.length === dimensions.length || event.altKey || event.ctrlKey || event.metaKey ||
-      event.target.closest('input, textarea, select, [contenteditable], #reading')) return;
-  event.preventDefault();
-  if (!event.repeat) judge(vote);
-});
+el('submit').addEventListener('click', judge);
 
 const zone = document.querySelector('.swipe-zone');
 zone.addEventListener('pointerdown', event => {
-  if (answers.length === dimensions.length || !event.isPrimary || event.button !== 0) return;
+  if (answers || !event.isPrimary || event.button !== 0) return;
   gesture = { id: event.pointerId, x: event.clientX, y: event.clientY };
   zone.setPointerCapture(event.pointerId);
 });
 zone.addEventListener('lostpointercapture', () => { gesture = null; });
 zone.addEventListener('pointerup', event => {
   if (event.pointerId !== gesture?.id) return;
-  const vote = swipeVote(event.clientX - gesture.x, event.clientY - gesture.y);
+  const submit = isSubmitSwipe(event.clientX - gesture.x, event.clientY - gesture.y);
   gesture = null;
-  if (vote !== null) judge(vote);
+  if (submit) judge();
 });
 
 async function loadPublicDeck() {

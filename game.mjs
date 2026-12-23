@@ -1,8 +1,8 @@
 export const dimensions = [
-  { key: 'fit', label: 'Passung', question: 'Wie gut passt der Text zu unserer Mission?', options: [
+  { key: 'fit', label: 'Passung', options: [
     ['nicht', 'Passt nicht'], ['teil', 'Passt teilweise'], ['voll', 'Passt voll']
   ] },
-  { key: 'relevance', label: 'Relevanz', question: 'Wie relevant ist der Text für unsere Mission?', options: [
+  { key: 'relevance', label: 'Relevanz', options: [
     ['keine', 'Nicht relevant'], ['gering', 'Weniger relevant'], ['hoch', 'Sehr relevant']
   ] }
 ];
@@ -43,18 +43,18 @@ function readScores(scores, options) {
   return Object.fromEntries(options.map(([key], index) => [key, values[index]]));
 }
 
-export function compare(vote, scores, options) {
-  if (!scores) return { kind: 'missing', leaders: [] };
-  const max = Math.max(...Object.values(scores));
-  const leaders = options.filter(([key]) => max - scores[key] < 1e-9);
-  if (leaders.length !== 1) return { kind: 'tie', leaders };
-  return { kind: leaders[0][0] === vote ? 'match' : 'different', leaders };
+export function votePosition(vote, options) {
+  if (Number.isInteger(vote) && vote >= 0 && vote <= 100) return vote;
+  const index = options.findIndex(([key]) => key === vote);
+  return index < 0 ? null : index * 50;
 }
 
-export function swipeVote(dx, dy) {
-  if (Math.abs(dx) >= 55 && Math.abs(dx) > Math.abs(dy) * 1.25) {
-    return dx < 0 ? 0 : 2;
-  }
-  if (dy <= -55 && -dy > Math.abs(dx) * 1.25) return 1;
-  return null;
+export function decisionPosition(scores, options) {
+  if (!scores) return null;
+  const values = options.map(([key]) => scores[key]);
+  return (50 * values[1] + 100 * values[2]) / values.reduce((sum, value) => sum + value, 0);
+}
+
+export function isSubmitSwipe(dx, dy) {
+  return dy <= -55 && -dy > Math.abs(dx) * 1.25;
 }
