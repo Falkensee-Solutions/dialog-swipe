@@ -13,7 +13,7 @@
     <header>
       <p class="eyebrow">Unsere Mission / Urteilsspiel</p>
       <h1>Dialog Swipe</h1>
-      <p>Wie gut passt der Text zu unserer Mission? Erst urteilst du, dann siehst du die gespeicherte Decision-Lines-Einschätzung.</p>
+      <p>Bewerte Passung und Relevanz für unsere Mission. Erst nach beiden Urteilen siehst du die gespeicherten Decision-Lines-Wahrscheinlichkeiten.</p>
     </header>
     <section class="setup" aria-label="Karten und Lesetempo">
       <label>Datei lokal öffnen <input id="file" type="file" accept=".json,application/json" aria-describedby="privacy"></label>
@@ -36,16 +36,18 @@
         <button id="play" type="button">Pause</button>
         <button id="reveal" type="button">Ganz anzeigen</button>
       </div>
-      <div class="moves" id="moves" aria-label="Dein Urteil">
-        <button type="button" data-vote="reject">← Ablehnen</button>
-        <button type="button" data-vote="unsure">↑ Unsicher</button>
-        <button type="button" data-vote="accept">→ Zustimmen</button>
+      <div id="judgment">
+        <h3 id="question" tabindex="-1"></h3>
+        <div class="moves" id="moves" role="group" aria-labelledby="question">
+          <button type="button" data-vote="0"></button>
+          <button type="button" data-vote="1"></button>
+          <button type="button" data-vote="2"></button>
+        </div>
       </div>
       <p class="small" id="hint">Auf der Wischleiste starten oder Pfeiltasten bzw. Buttons nutzen. Im Textfeld bleiben längere Texte scrollbar.</p>
       <section class="result" id="result" aria-labelledby="result-title" hidden>
         <h2 id="result-title" tabindex="-1"></h2>
-        <p id="comparison"></p>
-        <ul id="distribution"></ul>
+        <div id="comparisons"></div>
         <button id="next" type="button">Nächste Karte →</button>
       </section>
     </section>

@@ -1,14 +1,14 @@
 # Dialog Swipe
 
-Ein Browser-Spiel zur Frage „Wie gut passt der Text zu unserer Mission?“. Das Demo-Deck verwendet ausschließlich erfundene Texte und Werte.
+Ein Browser-Spiel zur Passung und Relevanz eines Texts für unsere Mission. Das Demo-Deck verwendet ausschließlich erfundene Texte und Werte.
 
 1. Lesetempo auf 5–80 Zeichen pro Sekunde einstellen. Der Text erscheint Zeichen für Zeichen. Bei systemweit reduzierter Bewegung erscheint er sofort.
-2. Auf der Wischleiste nach links (Ablehnen), rechts (Zustimmen) oder oben (Unsicher) wischen. Buttons und Pfeiltasten funktionieren ebenfalls.
-3. Nach dem Urteil zeigt das Spiel die gespeicherten Werte für „Passt nicht“, „Passt teilweise“ und „Passt voll“. Verglichen wird nur ein klares Ja oder Nein mit einem eindeutigen Spitzenwert „Passt voll“ oder „Passt nicht“. „Unsicher“, „Passt teilweise“, Gleichstände und fehlende Werte zählen nicht zur Trefferquote.
+2. Pro Karte zuerst die Passung und danach die Relevanz bewerten. Auf der Wischleiste nach links für die niedrigste Stufe, nach oben für die mittlere und nach rechts für die höchste wischen. Buttons und Pfeiltasten funktionieren ebenfalls.
+3. Erst nach beiden Urteilen zeigt das Spiel die gespeicherten Wahrscheinlichkeiten für „Passt nicht“, „Passt teilweise“, „Passt voll“ und für „Nicht relevant“, „Weniger relevant“, „Sehr relevant“. Die Übereinstimmung wird je Dimension anhand des eindeutigen Spitzenwerts berechnet. Gleichstände und fehlende Werte zählen nicht zur Quote.
 
 ## Eigene Karten
 
-Über **Datei lokal öffnen** eine JSON-Datei auswählen. Erwartet wird `version: 1` und ein `cards`-Array mit eindeutiger `id`, `text`, optionalem `chapter` und optionalem `model.fit` (`nicht`, `teil`, `voll` als Anteile von 0 bis 1). Die Anwendung fragt Decision1 nicht erneut ab. Datei und Urteile bleiben im Arbeitsspeicher dieses Tabs. Beim Neuladen gehen sie verloren.
+Über **Datei lokal öffnen** eine JSON-Datei auswählen. Erwartet wird `version: 1` und ein `cards`-Array mit eindeutiger `id`, `text` und optionalem `chapter`. Die Wahrscheinlichkeiten stehen optional in `model.fit` (`nicht`, `teil`, `voll`) und `model.relevance` (`keine`, `gering`, `hoch`), jeweils als Anteile von 0 bis 1. Die Anwendung fragt Decision1 nicht erneut ab. Datei und Urteile bleiben im Arbeitsspeicher dieses Tabs. Beim Neuladen gehen sie verloren.
 
 ## Betrieb
 

@@ -1,31 +1,31 @@
-import { compare, fitOptions, parseDeck, splitText, swipeVote } from './game.mjs';
+import { compare, dimensions, parseDeck, splitText, swipeVote } from './game.mjs';
 
 const el = id => document.getElementById(id);
-const votes = { reject: 'Ablehnen', unsure: 'Unsicher', accept: 'Zustimmen' };
+const arrows = ['←', '↑', '→'];
 const outcomes = {
   missing: 'Keine gültige gespeicherte Einschätzung verfügbar.',
-  unsure: '„Unsicher“ zählt weder als Treffer noch als Abweichung.',
   tie: 'Decision Lines hat keinen eindeutigen Spitzenwert. Der Vergleich zählt nicht zur Trefferquote.',
-  partial: '„Passt teilweise“ ist kein menschliches Unsicherheitsurteil. Der Vergleich zählt nicht zur Trefferquote.',
   match: 'Dein Urteil stimmt mit der stärksten Einschätzung überein.',
   different: 'Dein Urteil weicht von der stärksten Einschätzung ab.'
 };
-const keys = { ArrowLeft: 'reject', ArrowUp: 'unsure', ArrowRight: 'accept' };
+const keys = { ArrowLeft: 0, ArrowUp: 1, ArrowRight: 2 };
+const voteButtons = [...document.querySelectorAll('[data-vote]')];
 const percent = new Intl.NumberFormat('de', { style: 'percent', maximumFractionDigits: 1 });
 const demo = JSON.stringify({ version: 1, cards: [
-  { id: '1', chapter: 'Zusammenarbeit', text: 'Wir teilen, was wir gelernt haben, auch wenn der erste Versuch nicht geklappt hat.', model: { fit: { nicht: .04, teil: .13, voll: .83 } } },
-  { id: '2', chapter: 'Verantwortung', text: 'Wir hören Rückmeldungen an, aber nur wenn sie unseren Plan bestätigen.', model: { fit: { nicht: .81, teil: .14, voll: .05 } } },
-  { id: '3', chapter: 'Perspektiven', text: 'Wir nehmen uns Zeit für neue Ideen, solange der bisherige Ablauf unverändert bleibt.', model: { fit: { nicht: .22, teil: .61, voll: .17 } } }
+  { id: '1', chapter: 'Zusammenarbeit', text: 'Wir teilen, was wir gelernt haben, auch wenn der erste Versuch nicht geklappt hat.', model: { fit: { nicht: .04, teil: .13, voll: .83 }, relevance: { keine: .07, gering: .17, hoch: .76 } } },
+  { id: '2', chapter: 'Verantwortung', text: 'Wir hören Rückmeldungen an, aber nur wenn sie unseren Plan bestätigen.', model: { fit: { nicht: .81, teil: .14, voll: .05 }, relevance: { keine: .11, gering: .19, hoch: .70 } } },
+  { id: '3', chapter: 'Perspektiven', text: 'Wir nehmen uns Zeit für neue Ideen, solange der bisherige Ablauf unverändert bleibt.', model: { fit: { nicht: .22, teil: .61, voll: .17 }, relevance: { keine: .13, gering: .58, hoch: .29 } } }
 ] });
 
-let cards, source, index, judged, matches, comparable;
+let cards, source, index, answers, totals;
 let glyphs, shown, remaining, last, frame, gesture;
 let importId = 0;
 
 function start(deck, isDemo) {
   cards = deck;
   source = isDemo ? 'Demo · erfundene Werte' : 'Lokale Karten';
-  index = matches = comparable = 0;
+  index = 0;
+  totals = dimensions.map(() => ({ matches: 0, comparable: 0 }));
   el('deck').textContent = source;
   el('round').hidden = false;
   el('finished').hidden = true;
@@ -35,14 +35,15 @@ function start(deck, isDemo) {
 function showCard(focus = true) {
   cancelAnimationFrame(frame);
   frame = null;
-  judged = false;
+  answers = [];
   gesture = null;
   const card = cards[index];
-  el('progress').textContent = `Karte ${index + 1} / ${cards.length} · ${matches}/${comparable} Treffer`;
+  el('progress').textContent = `Karte ${index + 1} / ${cards.length}`;
   el('chapter').textContent = card.chapter || 'Unsere Mission';
   el('accessible-text').textContent = card.text;
   el('result').hidden = true;
-  for (const id of ['moves', 'reading-tools', 'hint']) el(id).hidden = false;
+  for (const id of ['judgment', 'reading-tools', 'hint']) el(id).hidden = false;
+  showQuestion();
   el('text').textContent = '';
   el('reading').scrollTop = 0;
   glyphs = splitText(card.text);
@@ -51,6 +52,12 @@ function showCard(focus = true) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) reveal();
   else resume();
   if (focus) el('chapter').focus();
+}
+
+function showQuestion() {
+  const { question, options } = dimensions[answers.length];
+  el('question').textContent = `${answers.length + 1}/${dimensions.length} · ${question}`;
+  voteButtons.forEach((button, i) => { button.textContent = `${arrows[i]} ${options[i][1]}`; });
 }
 
 function paint(count) {
@@ -97,26 +104,47 @@ function reveal() {
 }
 
 function judge(vote) {
-  if (judged || el('round').hidden) return;
-  judged = true;
+  if (answers.length === dimensions.length || el('round').hidden) return;
+  answers.push(vote);
   reveal();
-  const { fit } = cards[index];
-  const { kind, leaders } = compare(vote, fit);
-  comparable += Number(kind === 'match' || kind === 'different');
-  matches += Number(kind === 'match');
-  el('progress').textContent = `Karte ${index + 1} / ${cards.length} · ${matches}/${comparable} Treffer`;
-  el('result-title').textContent = `Dein Urteil: ${votes[vote]}`;
-  const leaderText = leaders.length ? `${source.startsWith('Demo') ? 'Demo-Einschätzung' : 'Decision Lines'}: ${leaders.map(([, label]) => label).join(' / ')}. ` : '';
-  el('comparison').textContent = leaderText + outcomes[kind];
-  el('distribution').replaceChildren(...(fit ? fitOptions.map(([key, label]) => {
-    const item = document.createElement('li');
-    item.textContent = `${label}: ${percent.format(fit[key])}`;
-    return item;
-  }) : []));
+  if (answers.length < dimensions.length) {
+    showQuestion();
+    el('question').focus();
+    return;
+  }
+  el('result-title').textContent = 'Dein Urteil im Vergleich';
+  el('comparisons').replaceChildren(...dimensions.map((dimension, i) => comparison(dimension, i)));
   el('next').textContent = index + 1 === cards.length ? 'Zum Ergebnis →' : 'Nächste Karte →';
   el('result').hidden = false;
   el('result-title').focus();
-  for (const id of ['moves', 'reading-tools', 'hint']) el(id).hidden = true;
+  for (const id of ['judgment', 'reading-tools', 'hint']) el(id).hidden = true;
+}
+
+function comparison({ key, label, options }, i) {
+  const scores = cards[index][key];
+  const [vote, voteLabel] = options[answers[i]];
+  const { kind, leaders } = compare(vote, scores, options);
+  totals[i].comparable += Number(kind === 'match' || kind === 'different');
+  totals[i].matches += Number(kind === 'match');
+
+  const section = document.createElement('section');
+  const title = document.createElement('h3');
+  title.textContent = `${label}: ${voteLabel}`;
+  const detail = document.createElement('p');
+  const modelLabel = source.startsWith('Demo') ? 'Demo-Spitzenwert' : 'Decision Lines';
+  const leaderText = leaders.length ? `${modelLabel}: ${leaders.map(([, name]) => name).join(' / ')}. ` : '';
+  detail.textContent = leaderText + outcomes[kind];
+  section.append(title, detail);
+  if (scores) {
+    const list = document.createElement('ul');
+    for (const [option, name] of options) {
+      const item = document.createElement('li');
+      item.textContent = `${name}: ${percent.format(scores[option])}`;
+      list.append(item);
+    }
+    section.append(list);
+  }
+  return section;
 }
 
 el('next').addEventListener('click', () => {
@@ -125,9 +153,13 @@ el('next').addEventListener('click', () => {
     showCard();
     return;
   }
-  el('summary').textContent = comparable
-    ? `${cards.length} Karten gespielt. ${matches} von ${comparable} vergleichbaren Urteilen stimmen überein (${percent.format(matches / comparable)}).`
-    : `${cards.length} Karten gespielt. Keine vergleichbaren Urteile für eine Trefferquote.`;
+  const stats = dimensions.map(({ label }, i) => {
+    const { matches, comparable } = totals[i];
+    return comparable
+      ? `${label}: ${matches} von ${comparable} übereinstimmend (${percent.format(matches / comparable)}).`
+      : `${label}: keine vergleichbaren Urteile.`;
+  });
+  el('summary').textContent = `${cards.length} Karten gespielt. ${stats.join(' ')}`;
   el('round').hidden = true;
   el('finished').hidden = false;
   el('finished-title').focus();
@@ -164,21 +196,21 @@ el('speed').addEventListener('input', event => {
 });
 el('play').addEventListener('click', () => frame === null ? resume() : pause());
 el('reveal').addEventListener('click', reveal);
-for (const button of document.querySelectorAll('[data-vote]')) {
-  button.addEventListener('click', () => judge(button.dataset.vote));
+for (const button of voteButtons) {
+  button.addEventListener('click', () => judge(Number(button.dataset.vote)));
 }
 
 document.addEventListener('keydown', event => {
   const vote = Object.hasOwn(keys, event.key) ? keys[event.key] : null;
-  if (!vote || judged || el('round').hidden || event.altKey || event.ctrlKey || event.metaKey ||
+  if (vote === null || answers.length === dimensions.length || el('round').hidden || event.altKey || event.ctrlKey || event.metaKey ||
       event.target.closest('input, textarea, select, [contenteditable], #reading')) return;
   event.preventDefault();
-  judge(vote);
+  if (!event.repeat) judge(vote);
 });
 
 const zone = document.querySelector('.swipe-zone');
 zone.addEventListener('pointerdown', event => {
-  if (judged || !event.isPrimary || event.button !== 0) return;
+  if (answers.length === dimensions.length || !event.isPrimary || event.button !== 0) return;
   gesture = { id: event.pointerId, x: event.clientX, y: event.clientY };
   zone.setPointerCapture(event.pointerId);
 });
@@ -187,7 +219,7 @@ zone.addEventListener('pointerup', event => {
   if (event.pointerId !== gesture?.id) return;
   const vote = swipeVote(event.clientX - gesture.x, event.clientY - gesture.y);
   gesture = null;
-  if (vote) judge(vote);
+  if (vote !== null) judge(vote);
 });
 
 start(parseDeck(demo), true);

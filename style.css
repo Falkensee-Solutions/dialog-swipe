@@ -33,9 +33,9 @@ input::file-selector-button, button { font: inherit; cursor: pointer; }
 button { border: 1px solid var(--line); border-radius: .65rem; padding: .6rem .8rem; min-height: 44px; color: inherit; background: #302642; }
 button:hover { border-color: var(--accent); }
 button:disabled { opacity: .65; cursor: default; }
-[data-vote="reject"] { color: #ffbbc9; }
-[data-vote="unsure"] { color: #f9db91; }
-[data-vote="accept"], .result h2 { color: var(--accent); }
+[data-vote="0"] { color: #ffbbc9; }
+[data-vote="1"] { color: #f9db91; }
+[data-vote="2"], .result h2 { color: var(--accent); }
 button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 #hint { margin-top: .6rem; }
 .result p { margin: .45rem 0; }
