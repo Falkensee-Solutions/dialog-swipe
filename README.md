@@ -24,3 +24,5 @@ Tests: `node --test game.test.mjs worker/index.test.mjs`.
 4. Nach Prüfung des Workers seine HTTPS-Adresse ohne abschließenden Slash in `meta[name="results-api"]` in `index.html` eintragen und die Seite veröffentlichen. Ohne diese Adresse bleibt der GitHub-Login ausgeblendet.
 
 Nach der Anmeldung speichert das Spiel beide Punkte je Missionskarte unter der unveränderlichen GitHub-Nutzer-ID. Eine bereits gespeicherte Antwort wird nicht überschrieben. Beim Laden werden gespeicherte Karten übersprungen und die durchschnittlichen Abstände beider Skalen angezeigt. Alte Stufen werden dabei als 0, 50 bzw. 100 behandelt. Importierte Karten und Gasturteile werden nicht übertragen. Ausstehende Urteile erst nach der Speicherbestätigung als gespeichert betrachten.
+
+Die Fortschrittsanzeige zeigt die Position der aktuellen Karte im vollständigen Deck, auch wenn bereits bewertete Karten übersprungen werden.

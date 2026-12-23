@@ -105,7 +105,9 @@ function showCard(focus = true) {
   answers = null;
   gesture = null;
   const card = cards[index];
-  el('progress').textContent = `Karte ${index + 1} / ${cards.length}`;
+  const deck = source === publicSource ? publicDeck : cards;
+  const position = source === publicSource ? deck.findIndex(({ id }) => id === card.id) : index;
+  el('progress').textContent = `Karte ${position + 1} / ${deck.length}`;
   el('chapter').textContent = card.chapter || 'Unsere Mission';
   el('accessible-text').textContent = card.text;
   el('result-title').textContent = 'Dein Urteil';
