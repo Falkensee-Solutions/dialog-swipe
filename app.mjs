@@ -155,9 +155,18 @@ function scale({ key, label, options }, vote) {
     slider.setAttribute('aria-label', `${label}: ${options[0][1]} bis ${options[2][1]}`);
     const value = element('output', '50 / 100');
     value.htmlFor = slider.id;
-    slider.addEventListener('input', () => { value.textContent = `${slider.value} / 100`; });
+    const rail = element('div', '', 'slider-rail');
+    const preview = element('span', '', 'slider-preview');
+    preview.setAttribute('aria-hidden', 'true');
+    preview.hidden = true;
+    slider.addEventListener('input', () => {
+      value.textContent = `${slider.value} / 100`;
+      preview.textContent = slider.value;
+      rail.style.setProperty('--position', `${slider.value}%`);
+    });
     heading.append(value);
-    section.append(slider, ticks);
+    rail.append(slider, preview);
+    section.append(rail, ticks);
     return section;
   }
   const scores = cards[index][key];
@@ -379,8 +388,10 @@ round.addEventListener('pointerdown', event => {
   if (event.pointerType !== 'touch') lastTap = null;
   if (event.target.closest('input')) return;
   const boundary = el('scales').children[1].getBoundingClientRect().top;
+  const key = event.clientY < boundary ? 'fit' : 'relevance';
+  const slider = answers ? null : el(`position-${key}`);
   gesture = { id: event.pointerId, x: event.clientX, y: event.clientY,
-    key: event.clientY < boundary ? 'fit' : 'relevance', text: reading.contains(event.target) };
+    slider, initial: slider?.valueAsNumber, text: reading.contains(event.target), direction: null };
 });
 round.addEventListener('click', event => {
   if (!ignoreClick || event.detail === 0) return;
@@ -388,16 +399,42 @@ round.addEventListener('click', event => {
   event.preventDefault();
   event.stopImmediatePropagation();
 }, true);
+function scrub({ slider, initial }, dx) {
+  const change = Math.round(dx * 100 / round.clientWidth);
+  slider.valueAsNumber = Math.max(0, Math.min(100, initial + change));
+  slider.dispatchEvent(new Event('input'));
+}
+
+function previewFor(slider) {
+  return slider.parentElement.querySelector('.slider-preview');
+}
+
+window.addEventListener('pointermove', event => {
+  if (event.pointerId !== gesture?.id || !gesture.slider) return;
+  const dx = event.clientX - gesture.x;
+  const dy = event.clientY - gesture.y;
+  gesture.direction ??= swipeDirection(dx, dy);
+  if (gesture.direction !== 'side') return;
+  scrub(gesture, dx);
+  previewFor(gesture.slider).hidden = false;
+});
+
 window.addEventListener('pointercancel', event => {
-  if (event.pointerId === gesture?.id) gesture = null;
+  if (event.pointerId !== gesture?.id) return;
+  if (gesture.slider && gesture.direction === 'side') {
+    scrub(gesture, 0);
+    previewFor(gesture.slider).hidden = true;
+  }
+  gesture = null;
 });
 window.addEventListener('pointerup', event => {
   if (event.pointerId !== gesture?.id) return;
-  const { x, y, key, text } = gesture;
+  const released = gesture;
+  const { x, y, slider, text } = released;
   gesture = null;
   const dx = event.clientX - x;
   const dy = event.clientY - y;
-  const direction = swipeDirection(dx, dy);
+  const direction = released.direction ?? swipeDirection(dx, dy);
   if (direction) {
     ignoreClick = true;
     lastTap = null;
@@ -405,11 +442,9 @@ window.addEventListener('pointerup', event => {
       if (!answers) judge();
       else if (event.pointerType === 'touch') window.scrollBy(0, -dy);
     } else if (!el('next').hidden) el('next').click();
-    else if (!answers) {
-      const slider = el(`position-${key}`);
-      const change = Math.round(dx * 100 / round.clientWidth);
-      slider.valueAsNumber = Math.max(0, Math.min(100, slider.valueAsNumber + change));
-      slider.dispatchEvent(new Event('input'));
+    else if (!answers && slider) {
+      scrub(released, dx);
+      previewFor(slider).hidden = true;
     }
   } else if (Math.abs(dy) > 15 && Math.abs(dy) > Math.abs(dx) && event.pointerType === 'touch') {
     ignoreClick = true;

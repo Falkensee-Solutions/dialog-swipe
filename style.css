@@ -50,6 +50,8 @@ button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: 2
 .scale-ticks span:first-child { text-align: left; }
 .scale-ticks span:last-child { text-align: right; }
 .scale-track { --track: linear-gradient(90deg, #fa92a8, #f3d281, #bcf081); }
+.slider-rail { position: relative; }
+.slider-preview { position: absolute; pointer-events: none; z-index: 1; bottom: 100%; left: clamp(1.25rem, var(--position), calc(100% - 1.25rem)); transform: translateX(-50%); border-radius: .45rem; padding: .15rem .4rem; background: var(--accent); color: #211830; font-weight: 750; font-variant-numeric: tabular-nums; }
 .scale input { appearance: none; background: transparent; width: 100%; height: 44px; margin: 0; }
 .scale input::-webkit-slider-runnable-track { background: var(--track); height: 8px; border-radius: 6px; }
 .scale input::-moz-range-track { background: var(--track); height: 8px; border-radius: 6px; }
