@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { decisionPosition, dimensions, isSubmitSwipe, parseDeck, splitText, votePosition } from './game.mjs';
+import { decisionPosition, dimensions, parseDeck, splitText, swipeDirection, votePosition } from './game.mjs';
 
 test('imports scores and preserves cards with missing or invalid values without inventing a verdict', () => {
   const fit = { nicht: .1, teil: .2, voll: .7 };
@@ -23,8 +23,10 @@ test('uses all three probabilities and keeps legacy choices on the same scale', 
 });
 
 test('swipe requires deliberate movement in an allowed direction', () => {
-  assert.equal(isSubmitSwipe(0, -55), true);
-  for (const [x, y] of [[0, -54], [-80, 0], [0, 60], [60, -60]]) assert.equal(isSubmitSwipe(x, y), false);
+  assert.equal(swipeDirection(0, -55), 'up');
+  assert.equal(swipeDirection(-80, 0), 'side');
+  assert.equal(swipeDirection(35, 0), 'side');
+  for (const [x, y] of [[0, -54], [34, 0], [0, 60], [60, -60]]) assert.equal(swipeDirection(x, y), null);
 });
 
 test('letter reveal does not split accents or emoji', () => {

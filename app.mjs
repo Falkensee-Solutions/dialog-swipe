@@ -1,4 +1,4 @@
-import { decisionPosition, dimensions, isSubmitSwipe, parseDeck, splitText, votePosition } from './game.mjs?v=5';
+import { decisionPosition, dimensions, swipeDirection, parseDeck, splitText, votePosition } from './game.mjs?v=7';
 
 const el = id => document.getElementById(id);
 const percent = new Intl.NumberFormat('de', { style: 'percent', maximumFractionDigits: 1 });
@@ -13,6 +13,7 @@ const demo = JSON.stringify({ version: 1, cards: [
 
 let cards, source, index, answers, totals;
 let glyphs, shown, remaining, last, frame, gesture;
+let lastTap, ignoreClick;
 let importId = 0;
 let publicDeck, account, saving = false;
 let session = '';
@@ -104,6 +105,8 @@ function showCard(focus = true) {
   frame = null;
   answers = null;
   gesture = null;
+  lastTap = null;
+  el('round').classList.remove('showing-results');
   const card = cards[index];
   const deck = source === publicSource ? publicDeck : cards;
   const position = source === publicSource ? deck.findIndex(({ id }) => id === card.id) : index;
@@ -115,16 +118,20 @@ function showCard(focus = true) {
   el('next').disabled = false;
   el('retry').hidden = true;
   el('save-status').textContent = '';
-  for (const id of ['judgment', 'reading-tools']) el(id).hidden = false;
+  el('judgment').hidden = false;
+  el('next-hint').hidden = true;
   el('scales').replaceChildren(...dimensions.map(dimension => scale(dimension)));
   el('text').textContent = '';
   el('reading').scrollTop = 0;
+  el('reading').classList.remove('expanded');
   glyphs = splitText(card.text);
   shown = remaining = 0;
-  el('play').disabled = el('reveal').disabled = false;
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) reveal();
   else resume();
-  if (focus) el('chapter').focus();
+  if (focus) {
+    el('round').scrollIntoView({ block: 'start' });
+    el('chapter').focus({ preventScroll: true });
+  }
 }
 
 function element(tag, text, className) {
@@ -226,22 +233,14 @@ function step(now) {
   else frame = requestAnimationFrame(step);
 }
 
-function pause() {
-  cancelAnimationFrame(frame);
-  frame = null;
-  el('play').textContent = 'Weiterlesen';
-}
-
 function resume() {
   last = performance.now();
-  el('play').textContent = 'Pause';
   frame = requestAnimationFrame(step);
 }
 
 function finishReading() {
-  pause();
-  el('play').textContent = 'Text vollständig';
-  el('play').disabled = el('reveal').disabled = true;
+  cancelAnimationFrame(frame);
+  frame = null;
 }
 
 function reveal() {
@@ -253,7 +252,7 @@ function judge() {
   if (answers || el('round').hidden) return;
   answers = Object.fromEntries(dimensions.map(({ key }) => [key, el(`position-${key}`).valueAsNumber]));
   reveal();
-  for (const id of ['judgment', 'reading-tools']) el(id).hidden = true;
+  el('judgment').hidden = true;
   el('scales').querySelectorAll('input').forEach(input => { input.disabled = true; });
   if (account && source === publicSource) {
     el('result-title').textContent = 'Urteil speichern';
@@ -272,6 +271,8 @@ function showComparison() {
   }));
   el('next').textContent = index + 1 === cards.length ? 'Zum Ergebnis →' : 'Nächste Karte →';
   el('next').hidden = false;
+  el('next-hint').hidden = false;
+  el('round').classList.add('showing-results');
   el('result-title').focus();
 }
 
@@ -350,22 +351,79 @@ el('file').addEventListener('change', async event => {
 el('speed').addEventListener('input', event => {
   el('speed-value').textContent = `${event.currentTarget.value} Zeichen/s`;
 });
-el('play').addEventListener('click', () => frame === null ? resume() : pause());
-el('reveal').addEventListener('click', reveal);
 el('submit').addEventListener('click', judge);
 
-const zone = document.querySelector('.swipe-zone');
-zone.addEventListener('pointerdown', event => {
-  if (answers || !event.isPrimary || event.button !== 0) return;
-  gesture = { id: event.pointerId, x: event.clientX, y: event.clientY };
-  zone.setPointerCapture(event.pointerId);
+const round = el('round');
+const reading = el('reading');
+function activateText() {
+  if (shown < glyphs.length) {
+    reveal();
+    reading.scrollTop = 0;
+  } else if (reading.classList.toggle('expanded')) {
+    reading.scrollTop = 0;
+  }
+}
+reading.addEventListener('dblclick', event => {
+  if (event.sourceCapabilities?.firesTouchEvents || lastTap?.handled) return;
+  activateText();
 });
-zone.addEventListener('lostpointercapture', () => { gesture = null; });
-zone.addEventListener('pointerup', event => {
+reading.addEventListener('keydown', event => {
+  if (event.key !== 'Enter' || event.repeat) return;
+  event.preventDefault();
+  activateText();
+});
+
+round.addEventListener('pointerdown', event => {
+  if (!event.isPrimary || event.button !== 0) return;
+  ignoreClick = false;
+  if (event.pointerType !== 'touch') lastTap = null;
+  if (event.target.closest('input')) return;
+  const boundary = el('scales').children[1].getBoundingClientRect().top;
+  gesture = { id: event.pointerId, x: event.clientX, y: event.clientY,
+    key: event.clientY < boundary ? 'fit' : 'relevance', text: reading.contains(event.target) };
+});
+round.addEventListener('click', event => {
+  if (!ignoreClick || event.detail === 0) return;
+  ignoreClick = false;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+}, true);
+window.addEventListener('pointercancel', event => {
+  if (event.pointerId === gesture?.id) gesture = null;
+});
+window.addEventListener('pointerup', event => {
   if (event.pointerId !== gesture?.id) return;
-  const submit = isSubmitSwipe(event.clientX - gesture.x, event.clientY - gesture.y);
+  const { x, y, key, text } = gesture;
   gesture = null;
-  if (submit) judge();
+  const dx = event.clientX - x;
+  const dy = event.clientY - y;
+  const direction = swipeDirection(dx, dy);
+  if (direction) {
+    ignoreClick = true;
+    lastTap = null;
+    if (direction === 'up') {
+      if (!answers) judge();
+      else if (event.pointerType === 'touch') window.scrollBy(0, -dy);
+    } else if (!el('next').hidden) el('next').click();
+    else if (!answers) {
+      const slider = el(`position-${key}`);
+      const change = Math.round(dx * 100 / round.clientWidth);
+      slider.valueAsNumber = Math.max(0, Math.min(100, slider.valueAsNumber + change));
+      slider.dispatchEvent(new Event('input'));
+    }
+  } else if (Math.abs(dy) > 15 && Math.abs(dy) > Math.abs(dx) && event.pointerType === 'touch') {
+    ignoreClick = true;
+    lastTap = null;
+    if (text && !reading.classList.contains('expanded') && reading.scrollHeight > reading.clientHeight &&
+        (dy > 0 ? reading.scrollTop > 0 : reading.scrollTop + reading.clientHeight < reading.scrollHeight - 1)) reading.scrollTop -= dy;
+    else window.scrollBy(0, -dy);
+  } else if (text && event.pointerType === 'touch' && Math.hypot(dx, dy) < 12) {
+    const now = performance.now();
+    if (lastTap && !lastTap.handled && now - lastTap.time < 350 && Math.hypot(x - lastTap.x, y - lastTap.y) < 28) {
+      activateText();
+      lastTap = { handled: true };
+    } else lastTap = { x, y, time: now };
+  } else lastTap = null;
 });
 
 async function loadPublicDeck() {

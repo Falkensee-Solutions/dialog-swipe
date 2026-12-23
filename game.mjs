@@ -55,6 +55,8 @@ export function decisionPosition(scores, options) {
   return (50 * values[1] + 100 * values[2]) / values.reduce((sum, value) => sum + value, 0);
 }
 
-export function isSubmitSwipe(dx, dy) {
-  return dy <= -55 && -dy > Math.abs(dx) * 1.25;
+export function swipeDirection(dx, dy) {
+  if (Math.abs(dx) >= 35 && Math.abs(dx) > Math.abs(dy) * 1.25) return 'side';
+  if (dy <= -55 && -dy > Math.abs(dx) * 1.25) return 'up';
+  return null;
 }

@@ -2,8 +2,8 @@
 
 Ein Browser-Spiel zur Passung und Relevanz eines Texts für unsere Mission. Standardmäßig lädt das Spiel das zur Veröffentlichung freigegebene Missionsdeck. Wenn es nicht geladen werden kann, zeigt das Spiel einen Hinweis und bietet eine Demo mit erfundenen Inhalten an.
 
-1. Lesetempo auf 5–80 Zeichen pro Sekunde einstellen. Der Text erscheint Zeichen für Zeichen. Bei systemweit reduzierter Bewegung erscheint er sofort.
-2. Passung und Relevanz mit zwei Reglern zwischen 0 und 100 bewerten. Auf der separaten Leiste nach oben wischen oder den Button „Urteil abgeben“ verwenden.
+1. Der Text erscheint Zeichen für Zeichen. Doppeltippen, Doppelklick oder Enter im Textfeld lädt den Rest sofort; danach klappt dieselbe Aktion den Text aus oder ein. Das Lesetempo (5–80 Zeichen pro Sekunde) steht unten in den Einstellungen. Bei systemweit reduzierter Bewegung erscheint der Text sofort.
+2. Im Spielbereich oberhalb der Trennlinie seitlich wischen für Passung, darunter für Relevanz. Alternativ die Regler direkt bedienen. Nach oben wischen oder die große Schaltfläche verwenden, um beide Urteile abzugeben. Bei sichtbaren Ergebnissen per Seitwärtswisch oder Button zur nächsten Karte wechseln.
 3. Danach zeigen dieselben Skalen den eigenen Punkt, den Decision-Lines-Schwerpunkt und den Abstand. Der Schwerpunkt ist der gewichtete Mittelwert der Kategorien bei 0, 50 und 100, nicht die wahrscheinlichste Kategorie. Die Originalwerte stehen unter „Wahrscheinlichkeiten“. Fehlende Werte zählen nicht zum durchschnittlichen Abstand.
 
 ## Eigene Karten

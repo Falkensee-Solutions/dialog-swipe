@@ -6,56 +6,51 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://dialog-swipe-api.maphtalith.workers.dev; base-uri 'none'; form-action 'none'">
   <meta name="results-api" content="https://dialog-swipe-api.maphtalith.workers.dev">
   <title>Dialog Swipe – Unsere Mission</title>
-  <link rel="stylesheet" href="style.css?v=5">
-  <script type="module" src="app.mjs?v=6"></script>
+  <link rel="stylesheet" href="style.css?v=7">
+  <script type="module" src="app.mjs?v=7"></script>
 </head>
 <body>
   <main class="game">
-    <header>
-      <p class="eyebrow">Unsere Mission / Urteilsspiel</p>
-      <h1>Dialog Swipe</h1>
-      <p>Bewerte Passung und Relevanz für unsere Mission. Erst nach beiden Urteilen siehst du die gespeicherten Decision-Lines-Wahrscheinlichkeiten.</p>
-    </header>
-    <section class="setup" aria-label="Karten und Lesetempo">
-      <div id="account" hidden>
-        <button type="button" id="login">Mit GitHub anmelden</button>
-        <button type="button" id="logout" hidden>Abmelden</button>
-        <p id="account-status" role="status"></p>
-        <p id="saved-summary"></p>
-      </div>
-      <label>Datei lokal öffnen <input id="file" type="file" accept=".json,application/json" aria-describedby="privacy"></label>
-      <p class="small" id="privacy">Das Missionsdeck ist öffentlich. Lokal geöffnete Dateien und Gasturteile bleiben in diesem Tab.</p>
-      <p class="small" id="loading" role="status">Missionsdeck wird geladen …</p>
-      <p id="deck-error" role="alert" hidden></p>
-      <p id="error" role="alert" hidden></p>
-      <label class="speed" for="speed">Lesetempo <output id="speed-value" for="speed">30 Zeichen/s</output></label>
-      <input id="speed" type="range" min="5" max="80" value="30" step="5">
-    </section>
+    <p class="small" id="loading" role="status">Missionsdeck wird geladen …</p>
+    <p id="deck-error" role="alert" hidden></p>
     <section aria-label="Spielrunde" id="round" hidden>
-      <div class="hud"><span id="deck"></span><span id="progress" role="status"></span></div>
+      <div class="hud"><span id="deck"></span><span id="progress" role="status"></span><a href="#setup">Einstellungen</a></div>
       <article class="card" id="card" aria-labelledby="chapter">
         <h2 class="eyebrow" id="chapter" tabindex="-1"></h2>
-        <div id="reading" class="reading" tabindex="0" aria-label="Kartentext">
+        <div id="reading" class="reading" tabindex="0" aria-label="Kartentext" aria-describedby="reading-hint">
           <p id="text" aria-hidden="true"></p>
           <p id="accessible-text" class="sr-only"></p>
         </div>
       </article>
-      <div class="reading-tools" id="reading-tools">
-        <button id="play" type="button">Pause</button>
-        <button id="reveal" type="button">Ganz anzeigen</button>
-      </div>
+      <p id="reading-hint" class="small">Doppeltippen oder Enter: Text fertig laden, dann aus- oder einklappen.</p>
       <section class="result" aria-labelledby="result-title">
         <h2 id="result-title" tabindex="-1">Dein Urteil</h2>
         <div id="scales"></div>
         <div id="judgment">
-          <p class="small">Setze beide Punkte. 50 ist vorbelegt, bis du die Regler verstellst.</p>
-          <p class="swipe-zone" aria-hidden="true">↑ Hier nach oben wischen und abgeben</p>
-          <button id="submit" type="button">Urteil abgeben</button>
+          <p class="small">Seitlich wischen: oberhalb der Trennlinie für Passung, darunter für Relevanz.</p>
+          <button class="swipe-zone" id="submit" type="button">↑ Nach oben wischen oder hier abgeben</button>
         </div>
         <p id="save-status" role="status"></p>
         <button id="retry" type="button" hidden>Erneut speichern</button>
+        <p id="next-hint" class="small" hidden>← oder → wischen für den nächsten Text.</p>
         <button id="next" type="button" hidden>Nächste Karte →</button>
       </section>
+      <footer id="setup">
+        <h1>Dialog Swipe</h1>
+        <section class="setup" aria-label="Konto, Karten und Lesetempo">
+          <div id="account" hidden>
+            <button type="button" id="login">Mit GitHub anmelden</button>
+            <button type="button" id="logout" hidden>Abmelden</button>
+            <p id="account-status" role="status"></p>
+            <p id="saved-summary"></p>
+          </div>
+          <label>Datei lokal öffnen <input id="file" type="file" accept=".json,application/json" aria-describedby="privacy"></label>
+          <p class="small" id="privacy">Das Missionsdeck ist öffentlich. Lokal geöffnete Dateien und Gasturteile bleiben in diesem Tab.</p>
+          <p id="error" role="alert" hidden></p>
+          <label class="speed" for="speed">Lesetempo <output id="speed-value" for="speed">30 Zeichen/s</output></label>
+          <input id="speed" type="range" min="5" max="80" value="30" step="5">
+        </section>
+      </footer>
     </section>
     <section class="result" id="finished" hidden>
       <h2 id="finished-title" tabindex="-1">Deck abgeschlossen</h2>
