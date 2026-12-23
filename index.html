@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Dialog Swipe – Unsere Mission</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.mjs"></script>
+</head>
+<body>
+  <main class="game">
+    <header>
+      <p class="eyebrow">Unsere Mission / Urteilsspiel</p>
+      <h1>Dialog Swipe</h1>
+      <p>Wie gut passt der Text zu unserer Mission? Erst urteilst du, dann siehst du die gespeicherte Decision-Lines-Einschätzung.</p>
+    </header>
+    <section class="setup" aria-label="Karten und Lesetempo">
+      <label>Datei lokal öffnen <input id="file" type="file" accept=".json,application/json" aria-describedby="privacy"></label>
+      <p class="small" id="privacy">Datei und Urteile bleiben in diesem Tab. Beim Neuladen beginnt das Spiel neu.</p>
+      <p id="error" role="alert" hidden></p>
+      <label class="speed" for="speed">Lesetempo <output id="speed-value" for="speed">30 Zeichen/s</output></label>
+      <input id="speed" type="range" min="5" max="80" value="30" step="5">
+    </section>
+    <section aria-label="Spielrunde" id="round">
+      <div class="hud"><span id="deck"></span><span id="progress" role="status"></span></div>
+      <article class="card" id="card" aria-labelledby="chapter">
+        <h2 class="eyebrow" id="chapter" tabindex="-1"></h2>
+        <div id="reading" class="reading" tabindex="0" aria-label="Kartentext">
+          <p id="text" aria-hidden="true"></p>
+          <p id="accessible-text" class="sr-only"></p>
+        </div>
+        <div class="swipe-zone" aria-hidden="true">← &nbsp; Hier wischen &nbsp; ↑ &nbsp; →</div>
+      </article>
+      <div class="reading-tools" id="reading-tools">
+        <button id="play" type="button">Pause</button>
+        <button id="reveal" type="button">Ganz anzeigen</button>
+      </div>
+      <div class="moves" id="moves" aria-label="Dein Urteil">
+        <button type="button" data-vote="reject">← Ablehnen</button>
+        <button type="button" data-vote="unsure">↑ Unsicher</button>
+        <button type="button" data-vote="accept">→ Zustimmen</button>
+      </div>
+      <p class="small" id="hint">Auf der Wischleiste starten oder Pfeiltasten bzw. Buttons nutzen. Im Textfeld bleiben längere Texte scrollbar.</p>
+      <section class="result" id="result" aria-labelledby="result-title" hidden>
+        <h2 id="result-title" tabindex="-1"></h2>
+        <p id="comparison"></p>
+        <ul id="distribution"></ul>
+        <button id="next" type="button">Nächste Karte →</button>
+      </section>
+    </section>
+    <section class="result" id="finished" hidden>
+      <h2 id="finished-title" tabindex="-1">Deck abgeschlossen</h2>
+      <p id="summary"></p>
+      <button id="restart" type="button">Nochmal spielen</button>
+    </section>
+  </main>
+</body>
+</html>
