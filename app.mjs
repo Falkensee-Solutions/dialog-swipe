@@ -19,10 +19,11 @@ let publicDeck, account, saving = false;
 let session = '';
 
 const votesRoute = '/votes-v3';
+const returningKey = 'dialog-swipe:returning-account';
 
 async function requestVotes(path = votesRoute, vote) {
   const response = await fetch(`${api}${path}`, {
-    method: vote ? 'PUT' : 'GET',
+    method: vote ? 'PUT' : 'GET', keepalive: Boolean(vote),
     signal: AbortSignal.timeout(15000),
     headers: { Authorization: `Bearer ${session}`, ...(vote ? { 'Content-Type': 'application/json' } : {}) },
     body: vote ? JSON.stringify(vote) : undefined
@@ -43,27 +44,64 @@ async function connectAccount() {
     sessionStorage.removeItem('dialog-nonce');
   }
   session = sessionStorage.getItem('dialog-session') || '';
-  if (!session) return;
-  try {
-    account = await requestVotes();
-    el('account-status').textContent = `Angemeldet als @${account.login}. Urteile zum Missionsdeck werden privat gespeichert.`;
-    el('login').hidden = true;
-    el('logout').hidden = false;
-  } catch (error) {
-    el('account-status').textContent = error.message;
+  if (!session) {
+    if (localStorage.getItem(returningKey)) throw new Error('Bitte mit GitHub anmelden, um deinen Spielstand fortzusetzen.');
+    return;
   }
+  account = await requestVotes();
+  if (typeof account?.id !== 'string' || !/^\d+$/.test(account.id) ||
+      !account.votes || typeof account.votes !== 'object' || Array.isArray(account.votes)) {
+    throw new Error('Die GitHub-Kontodaten konnten nicht bestätigt werden.');
+  }
+  localStorage.setItem(returningKey, '1');
+  await recoverPendingVotes();
+  el('account-status').textContent = `Angemeldet als @${account.login}. Urteile zum Missionsdeck werden privat gespeichert.`;
+  el('login').hidden = true;
+  el('logout').hidden = false;
 }
 
-el('login').onclick = () => {
+function login() {
   const nonce = Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => byte.toString(16).padStart(2, '0')).join('');
   sessionStorage.setItem('dialog-nonce', nonce);
   sessionStorage.removeItem('dialog-session');
   location.assign(`${api}/login?nonce=${nonce}`);
+}
+el('login').onclick = el('resume-login').onclick = login;
+el('reload-progress').onclick = () => location.reload();
+el('play-guest').onclick = () => {
+  account = null;
+  el('progress-recovery').hidden = true;
+  start(playableDeck(), publicSource);
 };
 el('logout').onclick = () => {
   sessionStorage.removeItem('dialog-session');
+  localStorage.removeItem(returningKey);
   location.reload();
 };
+
+function pendingKey(id) {
+  return `dialog-swipe:${votesRoute}:${account.id}:${id}`;
+}
+
+async function syncVote(id, vote) {
+  const saved = await requestVotes(`${votesRoute}/${id}`, vote);
+  if (!saved || missionDimensions.some(({ key, options }) => votePosition(saved[key], options) === null)) {
+    throw new Error('Ungültige Speicherbestätigung.');
+  }
+  account.votes[id] = saved;
+  localStorage.removeItem(pendingKey(id));
+  return saved;
+}
+
+async function recoverPendingVotes() {
+  for (const { id } of publicDeck) {
+    const key = pendingKey(id);
+    const value = localStorage.getItem(key);
+    if (value === null) continue;
+    if (Object.hasOwn(account.votes, id)) localStorage.removeItem(key);
+    else await syncVote(id, JSON.parse(value));
+  }
+}
 
 function updateSavedSummary() {
   if (!account || !publicDeck) return;
@@ -298,17 +336,19 @@ async function saveVote() {
   el('file').disabled = el('logout').disabled = true;
   el('retry').hidden = true;
   el('save-status').textContent = 'Urteil wird gespeichert …';
+  let queued = false;
   try {
-    const saved = await requestVotes(`${votesRoute}/${id}`, answers);
-    if (dimensions.some(({ key, options }) => votePosition(saved[key], options) === null)) throw new Error('Ungültige Speicherbestätigung.');
-    answers = saved;
-    account.votes[id] = saved;
+    localStorage.setItem(pendingKey(id), JSON.stringify(answers));
+    queued = true;
+    answers = await syncVote(id, answers);
     updateSavedSummary();
     el('save-status').textContent = 'Auf GitHub gespeichert.';
     el('next').disabled = false;
     showComparison();
   } catch (error) {
-    el('save-status').textContent = `Nicht gespeichert. ${error.message}`;
+    el('save-status').textContent = queued
+      ? `Auf diesem Gerät vorgemerkt, noch nicht auf GitHub bestätigt. ${error.message}`
+      : `Nicht gespeichert. Lokaler Browserspeicher ist nicht verfügbar. ${error.message}`;
     el('retry').hidden = false;
     el('retry').focus();
   } finally {
@@ -477,7 +517,14 @@ async function loadPublicDeck() {
       return response.text();
     }));
     publicDeck = applyMissionScores(parseDeck(deck), JSON.parse(scores));
-    await connectAccount();
+    try {
+      await connectAccount();
+    } catch (error) {
+      account = null;
+      el('progress-error').textContent = `Spielstand konnte nicht geladen werden. ${error.message}`;
+      el('progress-recovery').hidden = false;
+      return;
+    }
     updateSavedSummary();
     if (!cards) start(playableDeck(), publicSource);
   } catch (error) {

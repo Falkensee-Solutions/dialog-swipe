@@ -40,7 +40,7 @@ test('signs in, stores both judgments under the GitHub ID, and resumes without o
     body: vote ? JSON.stringify(vote) : undefined
   }), env);
   assert.equal((await call('/votes', { bearer: `${token}a` })).status, 401);
-  assert.deepEqual(await (await call('/votes')).json(), { login: 'player', votes: {} });
+  assert.deepEqual(await (await call('/votes')).json(), { id: '42', login: 'player', votes: {} });
   assert.equal((await call('/votes/mission-992', { method: 'PUT', vote: { fit: 'teil', relevance: 'hoch' } })).status, 400);
   const vote = { fit: 'teil', relevance: 'hoch' };
   assert.deepEqual(await (await call('/votes/mission-1', { method: 'PUT', vote })).json(), vote);
@@ -49,10 +49,10 @@ test('signs in, stores both judgments under the GitHub ID, and resumes without o
   assert.equal((await call('/votes/mission-2', { method: 'PUT', vote: { fit: 101, relevance: 40 } })).status, 400);
   const points = { fit: 73, relevance: 0 };
   assert.deepEqual(await (await call('/votes/mission-2', { method: 'PUT', vote: points })).json(), points);
-  assert.deepEqual(await (await call('/votes')).json(), { login: 'player', votes: { 'mission-1': vote, 'mission-2': points } });
-  assert.deepEqual(await (await call('/votes-v2')).json(), { login: 'player', votes: {} });
+  assert.deepEqual(await (await call('/votes')).json(), { id: '42', login: 'player', votes: { 'mission-1': vote, 'mission-2': points } });
+  assert.deepEqual(await (await call('/votes-v2')).json(), { id: '42', login: 'player', votes: {} });
   assert.deepEqual(await (await call('/votes-v2/mission-1', { method: 'PUT', vote: points })).json(), points);
-  assert.deepEqual(await (await call('/votes-v2')).json(), { login: 'player', votes: { 'mission-1': points } });
+  assert.deepEqual(await (await call('/votes-v2')).json(), { id: '42', login: 'player', votes: { 'mission-1': points } });
   assert.deepEqual((await (await call('/votes')).json()).votes['mission-1'], vote);
   assert.deepEqual((await (await call('/votes-v3')).json()).votes, {});
   assert.deepEqual(await (await call('/votes-v3/mission-1', { method: 'PUT', vote: { fit: 100, relevance: 12 } })).json(), { fit: 100, relevance: 12 });

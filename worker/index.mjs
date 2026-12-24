@@ -103,7 +103,7 @@ export default {
       const path = `/repos/${env.RESULTS_REPO}/contents${route}/${user.id}.json`;
       if (request.method === 'GET' && url.pathname === route) {
         const { votes } = await readVotes(path, env.RESULTS_TOKEN);
-        return reply({ login: user.login, votes });
+        return reply({ id: user.id, login: user.login, votes });
       }
       if (request.method === 'PUT' && url.pathname.startsWith(`${route}/`)) {
         const card = url.pathname.slice(route.length + 1);
