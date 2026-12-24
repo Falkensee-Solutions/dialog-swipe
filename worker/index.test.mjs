@@ -16,7 +16,7 @@ test('signs in, stores both judgments under the GitHub ID, and resumes without o
     if (url.endsWith('/access_token')) return Response.json({ access_token: 'fake-login' });
     if (url.endsWith('/user')) return Response.json({ id: 42, login: 'player' });
     if (url.endsWith('/repos/owner/private')) return Response.json({ private: true });
-    assert.match(url, /\/owner\/private\/contents\/votes(?:-v2)?\/42\.json$/);
+    assert.match(url, /\/owner\/private\/contents\/votes(?:-v[23])?\/42\.json$/);
     if (init.method === 'PUT') {
       writes++;
       files.set(url, { content: JSON.parse(init.body).content, sha: 'test-sha' });
@@ -54,4 +54,7 @@ test('signs in, stores both judgments under the GitHub ID, and resumes without o
   assert.deepEqual(await (await call('/votes-v2/mission-1', { method: 'PUT', vote: points })).json(), points);
   assert.deepEqual(await (await call('/votes-v2')).json(), { login: 'player', votes: { 'mission-1': points } });
   assert.deepEqual((await (await call('/votes')).json()).votes['mission-1'], vote);
+  assert.deepEqual((await (await call('/votes-v3')).json()).votes, {});
+  assert.deepEqual(await (await call('/votes-v3/mission-1', { method: 'PUT', vote: { fit: 100, relevance: 12 } })).json(), { fit: 100, relevance: 12 });
+  assert.deepEqual((await (await call('/votes-v2')).json()).votes['mission-1'], points);
 });

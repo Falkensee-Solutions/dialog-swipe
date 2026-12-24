@@ -1,14 +1,16 @@
 export const dimensions = [
-  { key: 'fit', label: 'Zielpassung · Was verfolgen wir?', options: [
-    ['nicht', 'Passt nicht'], ['teil', 'Passt teilweise'], ['voll', 'Passt voll']
+  { key: 'fit', label: 'Wie wichtig sollte uns dieses Ideal sein?', personal: true, options: [
+    ['nicht', 'Nicht wichtig'], ['teil', 'Teils wichtig'], ['voll', 'Sehr wichtig']
   ] },
-  { key: 'relevance', label: 'Praxisnähe · Wie handeln wir?', options: [
-    ['keine', 'Nicht praxisnah'], ['gering', 'Weniger praxisnah'], ['hoch', 'Sehr praxisnah']
+  { key: 'relevance', label: 'Wird nach außen sichtbar, dass wir diesem Ideal folgen?', options: [
+    ['gegenbeleg', 'Gegenbeleg'], ['teilweise', 'Teilweise sichtbar'], ['klar', 'Klar sichtbar']
   ] }
 ];
 
 export const legacyDimensions = [
-  { ...dimensions[0], label: 'Passung' },
+  { key: 'fit', label: 'Passung', options: [
+    ['nicht', 'Passt nicht'], ['teil', 'Passt teilweise'], ['voll', 'Passt voll']
+  ] },
   { key: 'relevance', label: 'Relevanz', options: [
     ['keine', 'Nicht relevant'], ['gering', 'Weniger relevant'], ['hoch', 'Sehr relevant']
   ] }
@@ -36,7 +38,7 @@ export function parseDeck(json) {
       id: card.id,
       text: card.text,
       chapter: typeof card.chapter === 'string' ? card.chapter : '',
-      ...Object.fromEntries(dimensions.map(({ key, options }) => [key, readScores(card.model?.[key], options)]))
+      ...Object.fromEntries(legacyDimensions.map(({ key, options }) => [key, readScores(card.model?.[key], options)]))
     };
   });
 }
@@ -52,17 +54,16 @@ function readScores(scores, options) {
 }
 
 export function applyMissionScores(cards, data) {
-  if (data?.deployment !== 'Decision-1.1' || data.rubric !== 'forum-dialog-v2' ||
+  if (data?.deployment !== 'Decision-1.1' || data.rubric !== 'forum-dialog-v3' ||
       !Array.isArray(data.reviews) || data.reviews.length !== cards.length) {
     throw new Error('Ungültige oder unvollständige Decision-1.1-Neubewertung.');
   }
   const reviews = new Map(data.reviews.map(review => [review.id, review]));
   return cards.map(card => {
     const review = reviews.get(card.id);
-    const fit = readScores(review?.fit, dimensions[0].options);
-    const relevance = readScores(review?.praxis, dimensions[1].options);
-    if (!fit || !relevance) throw new Error(`Fehlende oder ungültige Neubewertung für ${card.id}.`);
-    return { ...card, fit, relevance };
+    const relevance = readScores(review?.visibility, [...dimensions[1].options, ['offen']]);
+    if (!relevance) throw new Error(`Fehlende oder ungültige Neubewertung für ${card.id}.`);
+    return { ...card, fit: null, relevance };
   });
 }
 
@@ -75,6 +76,7 @@ export function votePosition(vote, options) {
 export function decisionPosition(scores, options) {
   if (!scores) return null;
   const values = options.map(([key]) => scores[key]);
+  if (scores.offen >= Math.max(...values)) return null;
   return (50 * values[1] + 100 * values[2]) / values.reduce((sum, value) => sum + value, 0);
 }
 

@@ -98,7 +98,8 @@ export default {
       if (!user) return reply({ error: 'Sign in again' }, 401);
       const repository = await git(`/repos/${env.RESULTS_REPO}`, env.RESULTS_TOKEN);
       if (!repository.ok || !(await repository.json()).private) throw new Error('Private results repository unavailable');
-      const route = url.pathname.startsWith('/votes-v2/') || url.pathname === '/votes-v2' ? '/votes-v2' : '/votes';
+      const route = /^\/votes(?:-v[23])?(?=\/|$)/.exec(url.pathname)?.[0];
+      if (!route) return reply({ error: 'Not found' }, 404);
       const path = `/repos/${env.RESULTS_REPO}/contents${route}/${user.id}.json`;
       if (request.method === 'GET' && url.pathname === route) {
         const { votes } = await readVotes(path, env.RESULTS_TOKEN);

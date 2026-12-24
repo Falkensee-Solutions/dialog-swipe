@@ -1,4 +1,4 @@
-import { decisionPosition, dimensions as missionDimensions, legacyDimensions, swipeDirection, parseDeck, applyMissionScores, splitText, votePosition } from './game.mjs?v=9';
+import { decisionPosition, dimensions as missionDimensions, legacyDimensions, swipeDirection, parseDeck, applyMissionScores, splitText, votePosition } from './game.mjs?v=10';
 
 const el = id => document.getElementById(id);
 const percent = new Intl.NumberFormat('de', { style: 'percent', maximumFractionDigits: 1 });
@@ -18,7 +18,7 @@ let importId = 0;
 let publicDeck, account, saving = false;
 let session = '';
 
-const votesRoute = '/votes-v2';
+const votesRoute = '/votes-v3';
 
 async function requestVotes(path = votesRoute, vote) {
   const response = await fetch(`${api}${path}`, {
@@ -68,7 +68,7 @@ el('logout').onclick = () => {
 function updateSavedSummary() {
   if (!account || !publicDeck) return;
   const rated = publicDeck.filter(card => Object.hasOwn(account.votes, card.id));
-  const stats = missionDimensions.map(dimension => {
+  const stats = missionDimensions.filter(dimension => !dimension.personal).map(dimension => {
     const gaps = rated.map(card => gap(card, dimension, account.votes[card.id][dimension.key])).filter(value => value !== null);
     return formatAverage(dimension.label, gaps);
   });
@@ -143,12 +143,13 @@ function element(tag, text, className) {
   return node;
 }
 
-function scale({ key, label, options }, vote) {
+function scale({ key, label, options, personal }, vote) {
   const section = element('section', '', 'scale scale-track');
   const heading = element('div', '', 'scale-heading');
   const title = element('h3', label);
   heading.append(title);
   section.append(heading);
+  if (personal) section.append(element('p', 'Für uns als Dialogmenschen und als Institution. Nur dein Urteil.', 'small'));
   const ticks = element('div', '', 'scale-ticks');
   ticks.append(...options.map(([, name]) => element('span', name)));
   if (vote === undefined) {
@@ -174,16 +175,19 @@ function scale({ key, label, options }, vote) {
   const scores = cards[index][key];
   const you = votePosition(vote, options);
   const model = decisionPosition(scores, options);
-  const modelLabel = source.startsWith('Demo') ? 'Demo' : 'Decision Lines';
+  const modelLabel = source.startsWith('Demo') ? 'Demo' : source === publicSource ? 'Decision-1.1' : 'Decision Lines';
   const legend = element('div', '', 'markers');
-  legend.append(element('span', `● Du: ${points.format(you)} / 100`, 'marker-you'),
-    element('span', model === null ? `${modelLabel}: kein Wert` : `◆ ${modelLabel}: ${points.format(model)} / 100`, 'marker-model'));
+  legend.append(element('span', `● Du: ${points.format(you)} / 100`, 'marker-you'));
+  if (!personal) legend.append(element('span', model === null
+    ? `${modelLabel}: ${scores?.offen !== undefined ? 'Nicht beurteilbar' : 'kein Wert'}`
+    : `◆ ${modelLabel}: ${points.format(model)} / 100`, 'marker-model'));
   section.append(legend, markerTrack(you, model), ticks);
-  if (model !== null) {
-    section.append(element('p', `Abstand: ${points.format(Math.abs(you - model))} Punkte`, 'small'));
+  if (model !== null) section.append(element('p', `Abstand: ${points.format(Math.abs(you - model))} Punkte`, 'small'));
+  if (scores) {
     const details = element('details');
     const list = element('ul');
     list.append(...options.map(([option, name]) => element('li', `${name}: ${percent.format(scores[option])}`)));
+    if (scores.offen !== undefined) list.append(element('li', `Nicht beurteilbar: ${percent.format(scores.offen)}`));
     details.append(element('summary', 'Wahrscheinlichkeiten'), list);
     section.append(details);
   }
@@ -324,7 +328,7 @@ el('next').addEventListener('click', () => {
 });
 
 function finishDeck() {
-  const stats = totals.map((gaps, i) => `${formatAverage(dimensions[i].label, gaps)}.`);
+  const stats = totals.flatMap((gaps, i) => dimensions[i].personal ? [] : [`${formatAverage(dimensions[i].label, gaps)}.`]);
   el('summary').textContent = cards.length ? `${cards.length} Karten gespielt. ${stats.join(' ')}` : 'Alle Missionskarten sind bereits bewertet.';
   el('restart').hidden = Boolean(account && source === publicSource);
   el('round').hidden = true;
@@ -465,7 +469,7 @@ window.addEventListener('pointerup', event => {
 
 async function loadPublicDeck() {
   try {
-    const [deck, scores] = await Promise.all(['mission-cards.json', 'mission-scores-v2.json'].map(async file => {
+    const [deck, scores] = await Promise.all(['mission-cards.json', 'mission-scores-v3.json'].map(async file => {
       const response = await fetch(new URL(`./${file}`, import.meta.url));
       if (!response.ok) throw new Error(`${file}: HTTP ${response.status}`);
       return response.text();

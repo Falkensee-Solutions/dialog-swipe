@@ -1,11 +1,11 @@
 # Dialog Swipe
 
-Ein Browser-Spiel zu Zielpassung und Praxisnähe eines Texts für unsere Mission. Standardmäßig lädt das Spiel das Missionsdeck mit den Decision-1.1-Vektoren aus `mission-scores-v2.json`. Alte Urteile bleiben getrennt von der neuen Bewertungsrunde gespeichert. Lokale Importe nutzen weiterhin die ursprünglichen Skalenbezeichnungen. Kann das Missionsdeck nicht geladen werden, erscheint eine Demo mit erfundenen Inhalten.
+Ein Browser-Spiel zur persönlichen Wichtigkeit und öffentlichen Sichtbarkeit der Ideale. Das Missionsdeck nutzt `mission-scores-v3.json` ausschließlich für den Vergleich der Sichtbarkeit. Früher gespeicherte Urteile bleiben getrennt erhalten. Lokale Importe nutzen weiterhin die ursprünglichen Skalenbezeichnungen. Kann das Missionsdeck nicht geladen werden, erscheint eine Demo mit erfundenen Inhalten.
 
 1. Der Text erscheint Zeichen für Zeichen. Doppeltippen, Doppelklick oder Enter im Textfeld lädt den Rest sofort; danach klappt dieselbe Aktion den Text aus oder ein. Das Lesetempo (5–80 Zeichen pro Sekunde) steht unten in den Einstellungen. Bei systemweit reduzierter Bewegung erscheint der Text sofort.
 2. Im Spielbereich oberhalb der Trennlinie seitlich wischen für den oberen Regler, darunter für den unteren. Alternativ die Regler direkt bedienen. Nach oben wischen oder die große Schaltfläche verwenden, um beide Urteile abzugeben. Bei sichtbaren Ergebnissen per Seitwärtswisch oder Button zur nächsten Karte wechseln.
    Beim seitlichen Ziehen bewegt sich der Marker sofort; der aktuelle Wert erscheint oberhalb der Skala.
-3. Danach zeigen dieselben Skalen den eigenen Punkt, den Decision-Lines-Schwerpunkt und den Abstand. Der Schwerpunkt ist der gewichtete Mittelwert der Kategorien bei 0, 50 und 100, nicht die wahrscheinlichste Kategorie. Die Originalwerte stehen unter „Wahrscheinlichkeiten“. Fehlende Werte zählen nicht zum durchschnittlichen Abstand.
+3. Danach zeigen beide Skalen den eigenen Punkt. Nur bei der Sichtbarkeit erscheint ein Decision-1.1-Marker, wenn „Nicht beurteilbar“ nicht den höchsten Wert hat. Der Schwerpunkt ist der gewichtete Mittelwert der drei übrigen Kategorien bei 0, 50 und 100, normiert ohne „Nicht beurteilbar“. Alle vier Originalwahrscheinlichkeiten bleiben aufklappbar. Fälle ohne Modellmarker zählen nicht zum durchschnittlichen Abstand.
 
 ## Eigene Karten
 
