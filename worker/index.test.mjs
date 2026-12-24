@@ -10,19 +10,19 @@ const env = {
 const backend = 'https://api.example.org';
 
 test('signs in, stores both judgments under the GitHub ID, and resumes without overwriting', async t => {
-  let file;
+  const files = new Map();
   let writes = 0;
   t.mock.method(globalThis, 'fetch', async (url, init) => {
     if (url.endsWith('/access_token')) return Response.json({ access_token: 'fake-login' });
     if (url.endsWith('/user')) return Response.json({ id: 42, login: 'player' });
     if (url.endsWith('/repos/owner/private')) return Response.json({ private: true });
-    assert.ok(url.endsWith('/owner/private/contents/votes/42.json'));
+    assert.match(url, /\/owner\/private\/contents\/votes(?:-v2)?\/42\.json$/);
     if (init.method === 'PUT') {
       writes++;
-      file = { content: JSON.parse(init.body).content, sha: 'test-sha' };
+      files.set(url, { content: JSON.parse(init.body).content, sha: 'test-sha' });
       return Response.json({});
     }
-    return file ? Response.json(file) : new Response(null, { status: 404 });
+    return files.has(url) ? Response.json(files.get(url)) : new Response(null, { status: 404 });
   });
 
   const nonce = 'a'.repeat(64);
@@ -50,4 +50,8 @@ test('signs in, stores both judgments under the GitHub ID, and resumes without o
   const points = { fit: 73, relevance: 0 };
   assert.deepEqual(await (await call('/votes/mission-2', { method: 'PUT', vote: points })).json(), points);
   assert.deepEqual(await (await call('/votes')).json(), { login: 'player', votes: { 'mission-1': vote, 'mission-2': points } });
+  assert.deepEqual(await (await call('/votes-v2')).json(), { login: 'player', votes: {} });
+  assert.deepEqual(await (await call('/votes-v2/mission-1', { method: 'PUT', vote: points })).json(), points);
+  assert.deepEqual(await (await call('/votes-v2')).json(), { login: 'player', votes: { 'mission-1': points } });
+  assert.deepEqual((await (await call('/votes')).json()).votes['mission-1'], vote);
 });

@@ -1,7 +1,14 @@
 export const dimensions = [
-  { key: 'fit', label: 'Passung', options: [
+  { key: 'fit', label: 'Zielpassung · Was verfolgen wir?', options: [
     ['nicht', 'Passt nicht'], ['teil', 'Passt teilweise'], ['voll', 'Passt voll']
   ] },
+  { key: 'relevance', label: 'Praxisnähe · Wie handeln wir?', options: [
+    ['keine', 'Nicht praxisnah'], ['gering', 'Weniger praxisnah'], ['hoch', 'Sehr praxisnah']
+  ] }
+];
+
+export const legacyDimensions = [
+  { ...dimensions[0], label: 'Passung' },
   { key: 'relevance', label: 'Relevanz', options: [
     ['keine', 'Nicht relevant'], ['gering', 'Weniger relevant'], ['hoch', 'Sehr relevant']
   ] }
@@ -40,7 +47,23 @@ function readScores(scores, options) {
       Math.abs(values.reduce((sum, value) => sum + value, 0) - 1) > 0.01) {
     return null;
   }
+
   return Object.fromEntries(options.map(([key], index) => [key, values[index]]));
+}
+
+export function applyMissionScores(cards, data) {
+  if (data?.deployment !== 'Decision-1.1' || data.rubric !== 'forum-dialog-v2' ||
+      !Array.isArray(data.reviews) || data.reviews.length !== cards.length) {
+    throw new Error('Ungültige oder unvollständige Decision-1.1-Neubewertung.');
+  }
+  const reviews = new Map(data.reviews.map(review => [review.id, review]));
+  return cards.map(card => {
+    const review = reviews.get(card.id);
+    const fit = readScores(review?.fit, dimensions[0].options);
+    const relevance = readScores(review?.praxis, dimensions[1].options);
+    if (!fit || !relevance) throw new Error(`Fehlende oder ungültige Neubewertung für ${card.id}.`);
+    return { ...card, fit, relevance };
+  });
 }
 
 export function votePosition(vote, options) {

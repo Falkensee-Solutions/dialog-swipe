@@ -1,4 +1,4 @@
-import { decisionPosition, dimensions, swipeDirection, parseDeck, splitText, votePosition } from './game.mjs?v=7';
+import { decisionPosition, dimensions as missionDimensions, legacyDimensions, swipeDirection, parseDeck, applyMissionScores, splitText, votePosition } from './game.mjs?v=9';
 
 const el = id => document.getElementById(id);
 const percent = new Intl.NumberFormat('de', { style: 'percent', maximumFractionDigits: 1 });
@@ -11,14 +11,16 @@ const demo = JSON.stringify({ version: 1, cards: [
   { id: '3', chapter: 'Perspektiven', text: 'Wir nehmen uns Zeit für neue Ideen, solange der bisherige Ablauf unverändert bleibt.', model: { fit: { nicht: .22, teil: .61, voll: .17 }, relevance: { keine: .13, gering: .58, hoch: .29 } } }
 ] });
 
-let cards, source, index, answers, totals;
+let cards, source, index, answers, totals, dimensions;
 let glyphs, shown, remaining, last, frame, gesture;
 let lastTap, ignoreClick;
 let importId = 0;
 let publicDeck, account, saving = false;
 let session = '';
 
-async function requestVotes(path = '/votes', vote) {
+const votesRoute = '/votes-v2';
+
+async function requestVotes(path = votesRoute, vote) {
   const response = await fetch(`${api}${path}`, {
     method: vote ? 'PUT' : 'GET',
     signal: AbortSignal.timeout(15000),
@@ -66,9 +68,9 @@ el('logout').onclick = () => {
 function updateSavedSummary() {
   if (!account || !publicDeck) return;
   const rated = publicDeck.filter(card => Object.hasOwn(account.votes, card.id));
-  const stats = dimensions.map((dimension, i) => {
+  const stats = missionDimensions.map(dimension => {
     const gaps = rated.map(card => gap(card, dimension, account.votes[card.id][dimension.key])).filter(value => value !== null);
-    return formatAverage(i, gaps);
+    return formatAverage(dimension.label, gaps);
   });
   el('saved-summary').textContent = `${rated.length}/${publicDeck.length} Karten gespeichert. ${stats.join(' · ')}`;
 }
@@ -79,8 +81,7 @@ function gap(card, { key, options }, vote) {
   return model === null || position === null ? null : Math.abs(position - model);
 }
 
-function formatAverage(i, gaps) {
-  const { label } = dimensions[i];
+function formatAverage(label, gaps) {
   return gaps.length ? `${label}: Ø ${points.format(gaps.reduce((a, b) => a + b, 0) / gaps.length)} Punkte Abstand` : `${label}: noch kein Vergleich`;
 }
 
@@ -91,6 +92,7 @@ function playableDeck() {
 function start(deck, deckSource) {
   cards = deck;
   source = deckSource;
+  dimensions = source === publicSource ? missionDimensions : legacyDimensions;
   index = 0;
   totals = dimensions.map(() => []);
   el('deck').textContent = source;
@@ -293,7 +295,7 @@ async function saveVote() {
   el('retry').hidden = true;
   el('save-status').textContent = 'Urteil wird gespeichert …';
   try {
-    const saved = await requestVotes(`/votes/${id}`, answers);
+    const saved = await requestVotes(`${votesRoute}/${id}`, answers);
     if (dimensions.some(({ key, options }) => votePosition(saved[key], options) === null)) throw new Error('Ungültige Speicherbestätigung.');
     answers = saved;
     account.votes[id] = saved;
@@ -322,7 +324,7 @@ el('next').addEventListener('click', () => {
 });
 
 function finishDeck() {
-  const stats = totals.map((gaps, i) => `${formatAverage(i, gaps)}.`);
+  const stats = totals.map((gaps, i) => `${formatAverage(dimensions[i].label, gaps)}.`);
   el('summary').textContent = cards.length ? `${cards.length} Karten gespielt. ${stats.join(' ')}` : 'Alle Missionskarten sind bereits bewertet.';
   el('restart').hidden = Boolean(account && source === publicSource);
   el('round').hidden = true;
@@ -463,9 +465,12 @@ window.addEventListener('pointerup', event => {
 
 async function loadPublicDeck() {
   try {
-    const response = await fetch(new URL('./mission-cards.json', import.meta.url));
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    publicDeck = parseDeck(await response.text());
+    const [deck, scores] = await Promise.all(['mission-cards.json', 'mission-scores-v2.json'].map(async file => {
+      const response = await fetch(new URL(`./${file}`, import.meta.url));
+      if (!response.ok) throw new Error(`${file}: HTTP ${response.status}`);
+      return response.text();
+    }));
+    publicDeck = applyMissionScores(parseDeck(deck), JSON.parse(scores));
     await connectAccount();
     updateSavedSummary();
     if (!cards) start(playableDeck(), publicSource);

@@ -1,6 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { decisionPosition, dimensions, parseDeck, splitText, swipeDirection, votePosition } from './game.mjs';
+import { applyMissionScores, decisionPosition, dimensions, parseDeck, splitText, swipeDirection, votePosition } from './game.mjs';
+
+test('new scores replace both axes by stable card ID, never by row order or partial fallback', () => {
+  const cards = [{ id: 'a', text: 'A' }, { id: 'b', text: 'B' }];
+  const fit = { nicht: .1, teil: .2, voll: .7 };
+  const praxis = { keine: .7, gering: .2, hoch: .1 };
+  const row = id => ({ id, fit, praxis });
+  const data = { deployment: 'Decision-1.1', rubric: 'forum-dialog-v2', reviews: [row('b'), row('a')] };
+  assert.deepEqual(applyMissionScores(cards, data), cards.map(card => ({ ...card, fit, relevance: praxis })));
+  assert.throws(() => applyMissionScores(cards, { ...data, reviews: [row('a'), row('a')] }), /für b/);
+});
 
 test('imports scores and preserves cards with missing or invalid values without inventing a verdict', () => {
   const fit = { nicht: .1, teil: .2, voll: .7 };

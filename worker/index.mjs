@@ -98,13 +98,14 @@ export default {
       if (!user) return reply({ error: 'Sign in again' }, 401);
       const repository = await git(`/repos/${env.RESULTS_REPO}`, env.RESULTS_TOKEN);
       if (!repository.ok || !(await repository.json()).private) throw new Error('Private results repository unavailable');
-      const path = `/repos/${env.RESULTS_REPO}/contents/votes/${user.id}.json`;
-      if (request.method === 'GET' && url.pathname === '/votes') {
+      const route = url.pathname.startsWith('/votes-v2/') || url.pathname === '/votes-v2' ? '/votes-v2' : '/votes';
+      const path = `/repos/${env.RESULTS_REPO}/contents${route}/${user.id}.json`;
+      if (request.method === 'GET' && url.pathname === route) {
         const { votes } = await readVotes(path, env.RESULTS_TOKEN);
         return reply({ login: user.login, votes });
       }
-      if (request.method === 'PUT' && url.pathname.startsWith('/votes/')) {
-        const card = url.pathname.slice('/votes/'.length);
+      if (request.method === 'PUT' && url.pathname.startsWith(`${route}/`)) {
+        const card = url.pathname.slice(route.length + 1);
         if (!validCard(card)) return reply({ error: 'Invalid card' }, 400);
         const body = await request.text();
         if (body.length > 200) return reply({ error: 'Invalid vote' }, 400);
