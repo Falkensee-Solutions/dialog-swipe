@@ -370,6 +370,7 @@ el('submit').addEventListener('click', judge);
 
 const round = el('round');
 const reading = el('reading');
+const ratingArea = el('rating-area');
 function activateText() {
   if (shown < glyphs.length) {
     reveal();
@@ -392,12 +393,14 @@ round.addEventListener('pointerdown', event => {
   if (!event.isPrimary || event.button !== 0) return;
   ignoreClick = false;
   if (event.pointerType !== 'touch') lastTap = null;
+  const text = reading.contains(event.target);
+  if (!text && !ratingArea.contains(event.target)) return;
   if (event.target.closest('input')) return;
   const boundary = el('scales').children[1].getBoundingClientRect().top;
   const key = event.clientY < boundary ? 'fit' : 'relevance';
-  const slider = answers ? null : el(`position-${key}`);
+  const slider = answers || text ? null : el(`position-${key}`);
   gesture = { id: event.pointerId, x: event.clientX, y: event.clientY,
-    slider, initial: slider?.valueAsNumber, text: reading.contains(event.target), direction: null };
+    slider, initial: slider?.valueAsNumber, text, direction: null };
 });
 round.addEventListener('click', event => {
   if (!ignoreClick || event.detail === 0) return;
@@ -427,6 +430,7 @@ window.addEventListener('pointermove', event => {
 
 window.addEventListener('pointercancel', event => {
   if (event.pointerId !== gesture?.id) return;
+  if (gesture.text) lastTap = null;
   if (gesture.slider && gesture.direction === 'side') {
     scrub(gesture, 0);
     previewFor(gesture.slider).hidden = true;
@@ -440,7 +444,7 @@ window.addEventListener('pointerup', event => {
   gesture = null;
   const dx = event.clientX - x;
   const dy = event.clientY - y;
-  const direction = released.direction ?? swipeDirection(dx, dy);
+  const direction = text ? null : released.direction ?? swipeDirection(dx, dy);
   if (direction) {
     ignoreClick = true;
     lastTap = null;
@@ -452,12 +456,10 @@ window.addEventListener('pointerup', event => {
       scrub(released, dx);
       previewFor(slider).hidden = true;
     }
-  } else if (Math.abs(dy) > 15 && Math.abs(dy) > Math.abs(dx) && event.pointerType === 'touch') {
+  } else if (!text && !answers && Math.abs(dy) > 15 && Math.abs(dy) > Math.abs(dx) && event.pointerType === 'touch') {
     ignoreClick = true;
     lastTap = null;
-    if (text && !reading.classList.contains('expanded') && reading.scrollHeight > reading.clientHeight &&
-        (dy > 0 ? reading.scrollTop > 0 : reading.scrollTop + reading.clientHeight < reading.scrollHeight - 1)) reading.scrollTop -= dy;
-    else window.scrollBy(0, -dy);
+    window.scrollBy(0, -dy);
   } else if (text && event.pointerType === 'touch' && Math.hypot(dx, dy) < 12) {
     const now = performance.now();
     if (lastTap && !lastTap.handled && now - lastTap.time < 350 && Math.hypot(x - lastTap.x, y - lastTap.y) < 28) {

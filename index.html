@@ -6,8 +6,8 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://dialog-swipe-api.maphtalith.workers.dev; base-uri 'none'; form-action 'none'">
   <meta name="results-api" content="https://dialog-swipe-api.maphtalith.workers.dev">
   <title>Dialog Swipe – Unsere Mission</title>
-  <link rel="stylesheet" href="style.css?v=8">
-  <script type="module" src="app.mjs?v=10"></script>
+  <link rel="stylesheet" href="style.css?v=11">
+  <script type="module" src="app.mjs?v=11"></script>
 </head>
 <body>
   <main class="game">
@@ -23,11 +23,11 @@
         </div>
       </article>
       <p id="reading-hint" class="small">Doppeltippen oder Enter: Text fertig laden, dann aus- oder einklappen.</p>
-      <section class="result" aria-labelledby="result-title">
+      <section class="result" id="rating-area" aria-labelledby="result-title">
         <h2 id="result-title" tabindex="-1">Dein Urteil</h2>
         <div id="scales"></div>
         <div id="judgment">
-          <p class="small">Seitlich wischen: oberhalb der Trennlinie für den oberen Regler, darunter für den unteren.</p>
+          <p class="small">Nur hier im Urteilsbereich wischen: seitlich für den jeweiligen Regler, nach oben zum Abgeben. Der Text bleibt scrollbar.</p>
           <button class="swipe-zone" id="submit" type="button">↑ Nach oben wischen oder hier abgeben</button>
         </div>
         <p id="save-status" role="status"></p>
