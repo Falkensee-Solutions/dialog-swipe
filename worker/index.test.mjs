@@ -10,6 +10,9 @@ const env = {
 const backend = 'https://api.example.org';
 
 test('signs in, stores both judgments under the GitHub ID, and resumes without overwriting', async t => {
+  const issued = Date.now();
+  let now = issued;
+  t.mock.method(Date, 'now', () => now);
   const files = new Map();
   let writes = 0;
   t.mock.method(globalThis, 'fetch', async (url, init) => {
@@ -57,4 +60,21 @@ test('signs in, stores both judgments under the GitHub ID, and resumes without o
   assert.deepEqual((await (await call('/votes-v3')).json()).votes, {});
   assert.deepEqual(await (await call('/votes-v3/mission-1', { method: 'PUT', vote: { fit: 100, relevance: 12 } })).json(), { fit: 100, relevance: 12 });
   assert.deepEqual((await (await call('/votes-v2')).json()).votes['mission-1'], points);
+
+  const hour = 3600000;
+  assert.equal((await call('/votes-v3')).headers.get('X-Dialog-Session'), null);
+  now = issued + 3.5 * hour;
+  const renewed = (await call('/votes-v3')).headers.get('X-Dialog-Session');
+  assert.ok(renewed && renewed !== token);
+  now = issued + 4 * hour;
+  assert.equal((await call('/votes-v3')).status, 401);
+  assert.equal((await call('/votes-v3', { bearer: renewed })).status, 200);
+  let active = renewed;
+  for (const elapsed of [7, 10.5, 14, 17.5, 21]) {
+    now = issued + elapsed * hour;
+    active = (await call('/votes-v3', { bearer: active })).headers.get('X-Dialog-Session');
+    assert.ok(active);
+  }
+  now = issued + 24 * hour;
+  assert.equal((await call('/votes-v3', { bearer: active })).status, 401);
 });

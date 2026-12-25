@@ -28,6 +28,8 @@ Tests: `node --test game.test.mjs worker/index.test.mjs`.
 Nach der Anmeldung speichert das Spiel beide Punkte je Missionskarte unter der unveränderlichen GitHub-Nutzer-ID. Eine bereits gespeicherte Antwort wird nicht überschrieben. Beim Laden werden gespeicherte Karten übersprungen und die durchschnittlichen Abstände beider Skalen angezeigt. Alte Stufen werden dabei als 0, 50 bzw. 100 behandelt. Importierte Karten und Gasturteile werden nicht übertragen. Ausstehende Urteile erst nach der Speicherbestätigung als gespeichert betrachten.
 
 Die Fortschrittsanzeige zeigt die Position der aktuellen Karte im vollständigen Deck, auch wenn bereits bewertete Karten übersprungen werden.
+
+Erfolgreiche Abrufe und Synchronisierungen verlängern eine noch gültige Sitzung bei Bedarf. Spätestens 24 Stunden nach der GitHub-Anmeldung oder wenn die Sitzung vorher abläuft, muss die Anmeldung erneut bestätigt werden. Die lokal vorgemerkten Urteile werden danach automatisch synchronisiert.
 Daneben steht, wie viele Bewertungen GitHub bestätigt hat. Lokal vorgemerkte oder noch nicht bestätigte Bewertungen erhöhen den Zähler nicht.
 
 Abgegebene Urteile werden im Browser pro Konto, Runde und Karte gesichert und im Hintergrund mit GitHub synchronisiert, auch bei Rückkehr der Verbindung. Bei mehr als zehn ausstehenden Urteilen warnt der GitHub-Zähler. Nach dem ersten vollständigen Laden und einer erfolgreichen Anmeldung ist das Missionsdeck im selben Browser auch offline spielbar. Wenn weder Konto noch lokaler Spielstand geladen werden können, lässt sich der Abruf wiederholen oder der Gastmodus bewusst starten. Das Löschen der Browserdaten entfernt lokal vorgemerkte Urteile.

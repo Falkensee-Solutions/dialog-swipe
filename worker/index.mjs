@@ -4,6 +4,7 @@ const encoder = new TextEncoder();
 const hex = bytes => Array.from(bytes, x => x.toString(16).padStart(2, '0')).join('');
 const random = () => hex(crypto.getRandomValues(new Uint8Array(32)));
 const options = { fit: ['nicht', 'teil', 'voll'], relevance: ['keine', 'gering', 'hoch'] };
+const hour = 60 * 60 * 1000;
 
 const validCard = id => /^mission-[1-9]\d{0,2}$/.test(id) && Number(id.slice(8)) <= 991;
 export function validVote(vote) {
@@ -24,13 +25,20 @@ async function signature(payload, secret) {
 }
 
 async function session(token, secret) {
-  const match = /^(\d+\.[\w-]+\.\d+)\.([a-f0-9]{64})$/.exec(token || '');
+  const match = /^(\d+\.[\w-]+\.\d+(?:\.\d+)?)\.([a-f0-9]{64})$/.exec(token || '');
   if (!match) return null;
   const expected = await signature(match[1], secret);
   let difference = 0;
   for (let i = 0; i < expected.length; i++) difference |= expected.charCodeAt(i) ^ match[2].charCodeAt(i);
-  const [id, login, expires] = match[1].split('.');
-  return difference === 0 && Number(expires) > Date.now() ? { id, login } : null;
+  const [id, login, expires, limit] = match[1].split('.');
+  const deadline = Number(limit ?? expires);
+  return difference === 0 && Number(expires) > Date.now() && deadline >= Number(expires)
+    ? { id, login, expires: Number(expires), deadline } : null;
+}
+
+async function issueSession(id, login, deadline, secret) {
+  const payload = `${id}.${login}.${Math.min(Date.now() + 4 * hour, deadline)}.${deadline}`;
+  return `${payload}.${await signature(payload, secret)}`;
 }
 
 async function readVotes(path, token) {
@@ -51,7 +59,10 @@ export default {
     const origin = request.headers.get('Origin');
     const cors = { 'Cache-Control': 'no-store', Vary: 'Origin',
       'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff' };
-    if (origin === app.origin) cors['Access-Control-Allow-Origin'] = origin;
+    if (origin === app.origin) {
+      cors['Access-Control-Allow-Origin'] = origin;
+      cors['Access-Control-Expose-Headers'] = 'X-Dialog-Session';
+    }
     const reply = (data, status = 200) => Response.json(data, { status, headers: cors });
     const redirect = (location, cookie) => new Response(null, { status: 303, headers: {
       ...cors, Location: location, ...(cookie ? { 'Set-Cookie': cookie } : {})
@@ -89,13 +100,18 @@ export default {
         if (!user.ok) return redirect(`${app.href}#login-error`, expired);
         const { id, login } = await user.json();
         if (!Number.isSafeInteger(id) || !/^[\w-]+$/.test(login)) return redirect(`${app.href}#login-error`, expired);
-        const payload = `${id}.${login}.${Date.now() + 4 * 60 * 60 * 1000}`;
-        const signed = `${payload}.${await signature(payload, env.SESSION_SECRET)}`;
+        const signed = await issueSession(id, login, Date.now() + 24 * hour, env.SESSION_SECRET);
         return redirect(`${app.href}#${new URLSearchParams({ session: signed, nonce: state.split('.')[1] })}`, expired);
       }
       if (origin !== app.origin) return reply({ error: 'Origin not allowed' }, 403);
       const user = await session(/^Bearer (.+)$/.exec(request.headers.get('Authorization') || '')?.[1], env.SESSION_SECRET);
       if (!user) return reply({ error: 'Sign in again' }, 401);
+      const success = async data => {
+        if (user.expires - Date.now() <= hour && user.deadline > user.expires) {
+          cors['X-Dialog-Session'] = await issueSession(user.id, user.login, user.deadline, env.SESSION_SECRET);
+        }
+        return reply(data);
+      };
       const repository = await git(`/repos/${env.RESULTS_REPO}`, env.RESULTS_TOKEN);
       if (!repository.ok || !(await repository.json()).private) throw new Error('Private results repository unavailable');
       const route = /^\/votes(?:-v[23])?(?=\/|$)/.exec(url.pathname)?.[0];
@@ -103,7 +119,7 @@ export default {
       const path = `/repos/${env.RESULTS_REPO}/contents${route}/${user.id}.json`;
       if (request.method === 'GET' && url.pathname === route) {
         const { votes } = await readVotes(path, env.RESULTS_TOKEN);
-        return reply({ id: user.id, login: user.login, votes });
+        return success({ id: user.id, login: user.login, votes });
       }
       if (request.method === 'PUT' && url.pathname.startsWith(`${route}/`)) {
         const card = url.pathname.slice(route.length + 1);
@@ -115,13 +131,13 @@ export default {
         if (!validVote(vote)) return reply({ error: 'Invalid vote' }, 400);
         for (let attempt = 0; attempt < 3; attempt++) {
           const { votes, sha } = await readVotes(path, env.RESULTS_TOKEN);
-          if (Object.hasOwn(votes, card)) return reply(votes[card]);
+          if (Object.hasOwn(votes, card)) return success(votes[card]);
           const saved = { fit: vote.fit, relevance: vote.relevance };
           votes[card] = saved;
           const write = await git(path, env.RESULTS_TOKEN, { method: 'PUT', body: JSON.stringify({
             message: 'Save Dialog Swipe vote', content: btoa(JSON.stringify(votes)), sha
           }) });
-          if (write.ok) return reply(saved);
+          if (write.ok) return success(saved);
           if (![409, 422].includes(write.status)) throw new Error(`GitHub write: ${write.status}`);
         }
         return reply({ error: 'Please retry' }, 503);

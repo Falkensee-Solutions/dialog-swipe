@@ -7,12 +7,13 @@
   <meta name="results-api" content="https://dialog-swipe-api.maphtalith.workers.dev">
   <title>Dialog Swipe – Unsere Mission</title>
   <link rel="stylesheet" href="style.css?v=15">
-  <script type="module" src="app.mjs?v=15"></script>
+  <script type="module" src="app.mjs?v=16"></script>
 </head>
 <body>
   <main class="game">
     <div class="hud"><span id="deck" class="sr-only"></span><span role="status"><span id="progress"></span><strong id="saved-count"></strong></span><button id="open-info" type="button" aria-label="Info und Einstellungen">i</button></div>
     <p id="sync-status" class="small" role="status"></p>
+    <button id="renew-login" type="button" hidden>GitHub-Anmeldung erneuern</button>
     <p class="small" id="loading" role="status">Missionsdeck wird geladen …</p>
     <p id="deck-error" role="alert" hidden></p>
     <div id="progress-recovery" hidden>

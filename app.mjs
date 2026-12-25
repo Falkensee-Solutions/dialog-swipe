@@ -26,6 +26,13 @@ const info = el('setup');
 const autoNext = el('auto-next');
 let nextTimer;
 const cacheKey = 'dialog-swipe:/votes-v3:account:';
+const renewLogin = el('renew-login');
+
+function storeSession(value) {
+  sessionStorage.setItem('dialog-session', value);
+  session = value;
+  renewLogin.hidden = true;
+}
 
 function scheduleNext() {
   clearTimeout(nextTimer);
@@ -53,10 +60,13 @@ async function requestVotes(path = votesRoute, vote) {
       session = '';
       sessionStorage.removeItem('dialog-session');
       el('login').hidden = false;
+      renewLogin.hidden = false;
       throw new Error('Bitte erneut mit GitHub anmelden.');
     }
     throw new Error('Speicherdienst derzeit nicht erreichbar.');
   }
+  const renewed = response.headers.get('X-Dialog-Session');
+  if (renewed) storeSession(renewed);
   return response.json();
 }
 
@@ -67,12 +77,13 @@ async function connectAccount() {
   if (fragment.has('session') || location.hash === '#login-error') {
     history.replaceState(null, '', location.pathname + location.search);
     if (fragment.get('nonce') && fragment.get('nonce') === sessionStorage.getItem('dialog-nonce')) {
-      sessionStorage.setItem('dialog-session', fragment.get('session'));
+      storeSession(fragment.get('session'));
     } else el('account-status').textContent = 'GitHub-Anmeldung fehlgeschlagen.';
     sessionStorage.removeItem('dialog-nonce');
   }
   session = sessionStorage.getItem('dialog-session') || '';
   const previousId = localStorage.getItem(returningKey);
+  const cachedId = session ? sessionStorage.getItem('dialog-verified-id') : previousId;
   try {
     if (session && navigator.onLine) account = await requestVotes();
     else if (session) throw new Error('Keine Internetverbindung.');
@@ -86,10 +97,10 @@ async function connectAccount() {
     localStorage.setItem(returningKey, account.id);
     cacheAccount();
   } catch (error) {
-    const id = session ? sessionStorage.getItem('dialog-verified-id') : previousId;
-    account = id ? JSON.parse(localStorage.getItem(cacheKey + id)) : null;
+    account = cachedId ? JSON.parse(localStorage.getItem(cacheKey + cachedId)) : null;
     if (!account) throw error;
     el('logout').hidden = false;
+    if (!session) renewLogin.hidden = false;
     el('account-status').textContent = `${error.message} Du spielst mit deinem lokalen Stand weiter.`;
     return;
   }
@@ -106,6 +117,7 @@ function login() {
   location.assign(`${api}/login?nonce=${nonce}`);
 }
 el('login').onclick = el('resume-login').onclick = login;
+renewLogin.onclick = login;
 el('reload-progress').onclick = () => location.reload();
 el('play-guest').onclick = () => {
   account = null;
@@ -141,6 +153,7 @@ async function syncVote(id, vote) {
 async function syncPendingVotes() {
   if (syncing || !account || !session || !navigator.onLine) return;
   clearTimeout(syncTimer);
+  syncTimer = undefined;
   syncing = true;
   try {
     for (const { id } of publicDeck) {
@@ -154,7 +167,10 @@ async function syncPendingVotes() {
     syncError = '';
   } catch (error) {
     syncError = error.message;
-    if (session) syncTimer = setTimeout(syncPendingVotes, 15000);
+    if (session) syncTimer = setTimeout(() => {
+      syncTimer = undefined;
+      syncPendingVotes();
+    }, 15000);
   } finally {
     syncing = false;
     updateSavedCount();

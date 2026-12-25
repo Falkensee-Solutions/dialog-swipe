@@ -1,5 +1,5 @@
-const cacheName = 'dialog-swipe-shell-15';
-const files = ['./', './app.mjs?v=15', './style.css?v=15', './game.mjs?v=10', './mission-cards.json', './mission-scores-v3.json'];
+const cacheName = 'dialog-swipe-shell-16';
+const files = ['./', './app.mjs?v=16', './style.css?v=15', './game.mjs?v=10', './mission-cards.json', './mission-scores-v3.json'];
 const shell = new URL('./', self.registration.scope);
 const assets = new Set(files.slice(1).map(file => new URL(file, shell).href));
 
