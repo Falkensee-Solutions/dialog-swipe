@@ -40,7 +40,12 @@ input::file-selector-button, button { font: inherit; cursor: pointer; }
 #save-status:empty { margin: 0; }
 #next { align-self: flex-end; }
 #text { white-space: pre-wrap; font-size: clamp(1.2rem, 4vw, 1.65rem); }
-.swipe-zone { width: 100%; font-weight: 750; color: var(--accent); }
+#judgment { position: relative; text-align: center; }
+.focus-control:focus { width: auto; height: auto; padding: .6rem .8rem; clip-path: none; z-index: 2; inset: 0 auto auto 0; }
+#sync-status:empty { display: none; }
+.sync-warning { color: #ff9caa; animation: sync-pulse 1.4s ease-in-out infinite alternate; }
+@keyframes sync-pulse { to { color: #ffdfdf; } }
+@media (prefers-reduced-motion: reduce) { .sync-warning { animation: none; } }
 button { border: 1px solid var(--line); border-radius: .65rem; padding: .6rem .8rem; min-height: 44px; color: inherit; background: #302642; }
 button:hover { border-color: var(--accent); }
 button:disabled { opacity: .65; cursor: default; }

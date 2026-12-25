@@ -15,7 +15,8 @@ let cards, source, index, answers, totals, dimensions;
 let glyphs, shown, remaining, last, frame, gesture;
 let lastTap, ignoreClick;
 let importId = 0;
-let publicDeck, account, saving = false;
+let publicDeck, account, syncing = false, syncTimer;
+let syncError = '';
 let session = '';
 
 const votesRoute = '/votes-v3';
@@ -24,6 +25,7 @@ const autoNextKey = 'dialog-swipe:auto-next';
 const info = el('setup');
 const autoNext = el('auto-next');
 let nextTimer;
+const cacheKey = 'dialog-swipe:/votes-v3:account:';
 
 function scheduleNext() {
   clearTimeout(nextTimer);
@@ -46,7 +48,15 @@ async function requestVotes(path = votesRoute, vote) {
     headers: { Authorization: `Bearer ${session}`, ...(vote ? { 'Content-Type': 'application/json' } : {}) },
     body: vote ? JSON.stringify(vote) : undefined
   });
-  if (!response.ok) throw new Error(response.status === 401 ? 'Bitte erneut mit GitHub anmelden.' : 'Speicherdienst derzeit nicht erreichbar.');
+  if (!response.ok) {
+    if (response.status === 401) {
+      session = '';
+      sessionStorage.removeItem('dialog-session');
+      el('login').hidden = false;
+      throw new Error('Bitte erneut mit GitHub anmelden.');
+    }
+    throw new Error('Speicherdienst derzeit nicht erreichbar.');
+  }
   return response.json();
 }
 
@@ -62,17 +72,27 @@ async function connectAccount() {
     sessionStorage.removeItem('dialog-nonce');
   }
   session = sessionStorage.getItem('dialog-session') || '';
-  if (!session) {
-    if (localStorage.getItem(returningKey)) throw new Error('Bitte mit GitHub anmelden, um deinen Spielstand fortzusetzen.');
+  const previousId = localStorage.getItem(returningKey);
+  try {
+    if (session && navigator.onLine) account = await requestVotes();
+    else if (session) throw new Error('Keine Internetverbindung.');
+    else if (previousId) throw new Error('Bitte mit GitHub anmelden, um mit GitHub zu synchronisieren.');
+    else return;
+    if (typeof account?.id !== 'string' || !/^\d+$/.test(account.id) ||
+        !account.votes || typeof account.votes !== 'object' || Array.isArray(account.votes)) {
+      throw new Error('Die GitHub-Kontodaten konnten nicht bestätigt werden.');
+    }
+    sessionStorage.setItem('dialog-verified-id', account.id);
+    localStorage.setItem(returningKey, account.id);
+    cacheAccount();
+  } catch (error) {
+    const id = session ? sessionStorage.getItem('dialog-verified-id') : previousId;
+    account = id ? JSON.parse(localStorage.getItem(cacheKey + id)) : null;
+    if (!account) throw error;
+    el('logout').hidden = false;
+    el('account-status').textContent = `${error.message} Du spielst mit deinem lokalen Stand weiter.`;
     return;
   }
-  account = await requestVotes();
-  if (typeof account?.id !== 'string' || !/^\d+$/.test(account.id) ||
-      !account.votes || typeof account.votes !== 'object' || Array.isArray(account.votes)) {
-    throw new Error('Die GitHub-Kontodaten konnten nicht bestätigt werden.');
-  }
-  localStorage.setItem(returningKey, '1');
-  await recoverPendingVotes();
   el('account-status').textContent = `Angemeldet als @${account.login}. Urteile zum Missionsdeck werden privat gespeichert.`;
   el('login').hidden = true;
   el('logout').hidden = false;
@@ -82,6 +102,7 @@ function login() {
   const nonce = Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => byte.toString(16).padStart(2, '0')).join('');
   sessionStorage.setItem('dialog-nonce', nonce);
   sessionStorage.removeItem('dialog-session');
+  sessionStorage.removeItem('dialog-verified-id');
   location.assign(`${api}/login?nonce=${nonce}`);
 }
 el('login').onclick = el('resume-login').onclick = login;
@@ -93,6 +114,7 @@ el('play-guest').onclick = () => {
 };
 el('logout').onclick = () => {
   sessionStorage.removeItem('dialog-session');
+  sessionStorage.removeItem('dialog-verified-id');
   localStorage.removeItem(returningKey);
   location.reload();
 };
@@ -101,25 +123,45 @@ function pendingKey(id) {
   return `dialog-swipe:${votesRoute}:${account.id}:${id}`;
 }
 
+function cacheAccount() {
+  localStorage.setItem(cacheKey + account.id, JSON.stringify(account));
+}
+
 async function syncVote(id, vote) {
   const saved = await requestVotes(`${votesRoute}/${id}`, vote);
   if (!saved || missionDimensions.some(({ key, options }) => votePosition(saved[key], options) === null)) {
     throw new Error('Ungültige Speicherbestätigung.');
   }
   account.votes[id] = saved;
+  cacheAccount();
   localStorage.removeItem(pendingKey(id));
   return saved;
 }
 
-async function recoverPendingVotes() {
-  for (const { id } of publicDeck) {
-    const key = pendingKey(id);
-    const value = localStorage.getItem(key);
-    if (value === null) continue;
-    if (Object.hasOwn(account.votes, id)) localStorage.removeItem(key);
-    else await syncVote(id, JSON.parse(value));
+async function syncPendingVotes() {
+  if (syncing || !account || !session || !navigator.onLine) return;
+  clearTimeout(syncTimer);
+  syncing = true;
+  try {
+    for (const { id } of publicDeck) {
+      const key = pendingKey(id);
+      const value = localStorage.getItem(key);
+      if (value === null) continue;
+      if (Object.hasOwn(account.votes, id)) localStorage.removeItem(key);
+      else await syncVote(id, JSON.parse(value));
+      updateSavedSummary();
+    }
+    syncError = '';
+  } catch (error) {
+    syncError = error.message;
+    if (session) syncTimer = setTimeout(syncPendingVotes, 15000);
+  } finally {
+    syncing = false;
+    updateSavedCount();
   }
 }
+window.addEventListener('online', syncPendingVotes);
+window.addEventListener('pageshow', syncPendingVotes);
 
 function updateSavedSummary() {
   if (!account || !publicDeck) return;
@@ -133,9 +175,13 @@ function updateSavedSummary() {
 }
 
 function updateSavedCount() {
+  const count = account ? publicDeck.filter(({ id }) => Object.hasOwn(account.votes, id)).length : 0;
+  const pending = account ? publicDeck.filter(({ id }) => !Object.hasOwn(account.votes, id) && localStorage.getItem(pendingKey(id)) !== null).length : 0;
   el('saved-count').textContent = source !== publicSource ? '' : account
-    ? ` · ${publicDeck.length - playableDeck().length} auf GitHub gespeichert`
-    : ' · Gast: nicht gespeichert';
+    ? ` · ${count} auf GitHub gespeichert` : ' · Gast: nicht gespeichert';
+  el('saved-count').classList.toggle('sync-warning', source === publicSource && pending > 10);
+  el('sync-status').textContent = source === publicSource && pending
+    ? `${pending} lokal vorgemerkt${pending > 10 ? ' – bitte bald mit dem Internet verbinden.' : ''}${syncError ? ` · ${syncError}` : ''}` : '';
 }
 
 function gap(card, { key, options }, vote) {
@@ -149,7 +195,7 @@ function formatAverage(label, gaps) {
 }
 
 function playableDeck() {
-  return publicDeck.filter(card => !account || !Object.hasOwn(account.votes, card.id));
+  return publicDeck.filter(({ id }) => !account || (!Object.hasOwn(account.votes, id) && localStorage.getItem(pendingKey(id)) === null));
 }
 
 function start(deck, deckSource) {
@@ -329,10 +375,13 @@ function judge() {
   el('judgment').hidden = true;
   el('scales').querySelectorAll('input').forEach(input => { input.disabled = true; });
   if (account && source === publicSource) {
-    el('result-title').textContent = 'Urteil speichern';
-    el('result-title').focus({ preventScroll: true });
     saveVote();
-  } else showComparison();
+  } else finishVote();
+}
+
+function finishVote() {
+  if (dimensions.some(({ key, options }) => decisionPosition(cards[index][key], options) !== null)) showComparison();
+  else nextCard();
 }
 
 function showComparison() {
@@ -350,36 +399,26 @@ function showComparison() {
   scheduleNext();
 }
 
-async function saveVote() {
-  if (saving) return;
-  saving = true;
+function saveVote() {
   const { id } = cards[index];
-  el('file').disabled = el('logout').disabled = true;
   el('retry').hidden = true;
-  el('save-status').textContent = 'Urteil wird gespeichert …';
-  let queued = false;
   try {
     localStorage.setItem(pendingKey(id), JSON.stringify(answers));
-    queued = true;
-    answers = await syncVote(id, answers);
-    updateSavedSummary();
-    el('save-status').textContent = 'Auf GitHub gespeichert.';
-    el('next').disabled = false;
-    showComparison();
   } catch (error) {
-    el('save-status').textContent = queued
-      ? `Auf diesem Gerät vorgemerkt, noch nicht auf GitHub bestätigt. ${error.message}`
-      : `Nicht gespeichert. Lokaler Browserspeicher ist nicht verfügbar. ${error.message}`;
+    el('save-status').textContent = `Nicht gespeichert. Lokaler Browserspeicher ist nicht verfügbar. ${error.message}`;
     el('retry').hidden = false;
     el('retry').focus();
-  } finally {
-    saving = false;
-    el('file').disabled = el('logout').disabled = false;
+    return;
   }
+  updateSavedCount();
+  el('save-status').textContent = '';
+  finishVote();
+  if (!syncTimer) syncPendingVotes();
 }
 el('retry').onclick = saveVote;
 
-el('next').addEventListener('click', () => {
+el('next').addEventListener('click', nextCard);
+function nextCard() {
   clearTimeout(nextTimer);
   index++;
   if (index < cards.length) {
@@ -387,7 +426,7 @@ el('next').addEventListener('click', () => {
     return;
   }
   finishDeck();
-});
+}
 
 function finishDeck() {
   const stats = totals.flatMap((gaps, i) => dimensions[i].personal ? [] : [`${formatAverage(dimensions[i].label, gaps)}.`]);
@@ -465,7 +504,7 @@ round.addEventListener('pointerdown', event => {
   gesture = { id: event.pointerId, x: event.clientX, y: event.clientY,
     slider, initial: slider?.valueAsNumber, text, direction: null,
     submit: event.clientY >= innerHeight / 3 && event.clientY < innerHeight * 2 / 3,
-    next: el('next').contains(event.target) };
+    started: performance.now() };
 });
 round.addEventListener('click', event => {
   if (!ignoreClick || event.detail === 0) return;
@@ -516,7 +555,7 @@ window.addEventListener('pointerup', event => {
     if (direction === 'up') {
       if (!answers && released.submit) judge();
       else if (event.pointerType === 'touch') window.scrollBy(0, -dy);
-    } else if (!el('next').hidden && released.next) el('next').click();
+    } else if (!el('next').hidden && dx <= -Math.min(105, round.clientWidth / 3) && performance.now() - released.started <= 600) nextCard();
     else if (!answers && slider) {
       scrub(released, dx);
       previewFor(slider).hidden = true;
@@ -552,6 +591,7 @@ async function loadPublicDeck() {
     }
     updateSavedSummary();
     if (!cards) start(playableDeck(), publicSource);
+    syncPendingVotes();
   } catch (error) {
     if (!cards) {
       console.error('Missionsdeck konnte nicht geladen werden:', error);
@@ -565,3 +605,12 @@ async function loadPublicDeck() {
 }
 
 loadPublicDeck();
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./offline.js').then(() => navigator.serviceWorker.ready).then(() => {
+    el('offline-status').textContent = 'Das Missionsdeck ist in diesem Browser auch offline verfügbar.';
+  }).catch(error => {
+    el('offline-status').textContent = 'Offline-Start konnte nicht eingerichtet werden.';
+    console.error('Offline-Start:', error);
+  });
+}

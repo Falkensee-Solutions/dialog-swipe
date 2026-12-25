@@ -6,12 +6,13 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://dialog-swipe-api.maphtalith.workers.dev; base-uri 'none'; form-action 'none'">
   <meta name="results-api" content="https://dialog-swipe-api.maphtalith.workers.dev">
   <title>Dialog Swipe – Unsere Mission</title>
-  <link rel="stylesheet" href="style.css?v=14">
-  <script type="module" src="app.mjs?v=14"></script>
+  <link rel="stylesheet" href="style.css?v=15">
+  <script type="module" src="app.mjs?v=15"></script>
 </head>
 <body>
   <main class="game">
     <div class="hud"><span id="deck" class="sr-only"></span><span role="status"><span id="progress"></span><strong id="saved-count"></strong></span><button id="open-info" type="button" aria-label="Info und Einstellungen">i</button></div>
+    <p id="sync-status" class="small" role="status"></p>
     <p class="small" id="loading" role="status">Missionsdeck wird geladen …</p>
     <p id="deck-error" role="alert" hidden></p>
     <div id="progress-recovery" hidden>
@@ -30,7 +31,7 @@
       </article>
       <section class="result" id="rating-area" aria-labelledby="result-title">
         <h2 id="result-title" class="sr-only" tabindex="-1">Dein Urteil</h2>
-        <div id="judgment"><button class="swipe-zone" id="submit" type="button">↑ Abgeben</button></div>
+        <div id="judgment"><span class="small" aria-hidden="true">↑ Wischen zum Abgeben</span><button id="submit" class="sr-only focus-control" type="button">Urteil abgeben</button></div>
         <div id="scales"></div>
         <p id="save-status" role="status"></p>
         <button id="retry" type="button" hidden>Erneut speichern</button>
@@ -41,7 +42,8 @@
         <button id="close-info" type="button" autofocus>Schließen</button>
         <h2 id="info-title">Info und Einstellungen</h2>
         <p id="reading-hint" class="small">Text: vertikal scrollen. Doppeltippen oder Enter zeigt den Rest und klappt den vollständigen Text aus oder ein.</p>
-        <p class="small">In den Skalen seitlich wischen. Zum Abgeben im mittleren Bildschirmdrittel im Urteilsbereich nach oben wischen. Zum Weiterblättern unten rechts auf „Nächste Karte“ seitlich wischen oder tippen.</p>
+        <p class="small">In den Skalen seitlich wischen. Zum Abgeben im mittleren Bildschirmdrittel im Urteilsbereich nach oben wischen. Nach dem Vergleich im Urteilsbereich lang und zügig nach links wischen oder „Nächste Karte“ tippen.</p>
+        <p id="offline-status" class="small">Nach dem ersten vollständigen Laden kannst du im selben Browser offline weiterspielen.</p>
         <details class="setup">
           <summary>Bewertungsmaßstab · Decision-1.1</summary>
           <p><strong>Obere Linie:</strong> Wie wichtig sollte der Maßstab oder das Ideal für uns als Dialogmenschen und als Institution sein? Das beurteilst nur du.</p>
