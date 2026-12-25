@@ -6,11 +6,12 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://dialog-swipe-api.maphtalith.workers.dev; base-uri 'none'; form-action 'none'">
   <meta name="results-api" content="https://dialog-swipe-api.maphtalith.workers.dev">
   <title>Dialog Swipe – Unsere Mission</title>
-  <link rel="stylesheet" href="style.css?v=11">
-  <script type="module" src="app.mjs?v=13"></script>
+  <link rel="stylesheet" href="style.css?v=14">
+  <script type="module" src="app.mjs?v=14"></script>
 </head>
 <body>
   <main class="game">
+    <div class="hud"><span id="deck" class="sr-only"></span><span role="status"><span id="progress"></span><strong id="saved-count"></strong></span><button id="open-info" type="button" aria-label="Info und Einstellungen">i</button></div>
     <p class="small" id="loading" role="status">Missionsdeck wird geladen …</p>
     <p id="deck-error" role="alert" hidden></p>
     <div id="progress-recovery" hidden>
@@ -20,7 +21,6 @@
       <button id="play-guest" type="button">Ohne Konto spielen</button>
     </div>
     <section aria-label="Spielrunde" id="round" hidden>
-      <div class="hud"><span id="deck"></span><span role="status"><span id="progress"></span><strong id="saved-count"></strong></span><a href="#setup">Einstellungen</a></div>
       <article class="card" id="card" aria-labelledby="chapter">
         <h2 class="eyebrow" id="chapter" tabindex="-1"></h2>
         <div id="reading" class="reading" tabindex="0" aria-label="Kartentext" aria-describedby="reading-hint">
@@ -28,21 +28,20 @@
           <p id="accessible-text" class="sr-only"></p>
         </div>
       </article>
-      <p id="reading-hint" class="small">Doppeltippen oder Enter: Text fertig laden, dann aus- oder einklappen.</p>
       <section class="result" id="rating-area" aria-labelledby="result-title">
-        <h2 id="result-title" tabindex="-1">Dein Urteil</h2>
+        <h2 id="result-title" class="sr-only" tabindex="-1">Dein Urteil</h2>
+        <div id="judgment"><button class="swipe-zone" id="submit" type="button">↑ Abgeben</button></div>
         <div id="scales"></div>
-        <div id="judgment">
-          <p class="small">Nur hier im Urteilsbereich wischen: seitlich für den jeweiligen Regler, nach oben zum Abgeben. Der Text bleibt scrollbar.</p>
-          <button class="swipe-zone" id="submit" type="button">↑ Nach oben wischen oder hier abgeben</button>
-        </div>
         <p id="save-status" role="status"></p>
         <button id="retry" type="button" hidden>Erneut speichern</button>
-        <p id="next-hint" class="small" hidden>← oder → wischen für den nächsten Text.</p>
         <button id="next" type="button" hidden>Nächste Karte →</button>
       </section>
-      <footer id="setup">
-        <h1>Dialog Swipe</h1>
+    </section>
+    <dialog id="setup" aria-labelledby="info-title">
+        <button id="close-info" type="button" autofocus>Schließen</button>
+        <h2 id="info-title">Info und Einstellungen</h2>
+        <p id="reading-hint" class="small">Text: vertikal scrollen. Doppeltippen oder Enter zeigt den Rest und klappt den vollständigen Text aus oder ein.</p>
+        <p class="small">In den Skalen seitlich wischen. Zum Abgeben im mittleren Bildschirmdrittel im Urteilsbereich nach oben wischen. Zum Weiterblättern unten rechts auf „Nächste Karte“ seitlich wischen oder tippen.</p>
         <details class="setup">
           <summary>Bewertungsmaßstab · Decision-1.1</summary>
           <p><strong>Obere Linie:</strong> Wie wichtig sollte der Maßstab oder das Ideal für uns als Dialogmenschen und als Institution sein? Das beurteilst nur du.</p>
@@ -61,9 +60,9 @@
           <p id="error" role="alert" hidden></p>
           <label class="speed" for="speed">Lesetempo <output id="speed-value" for="speed">30 Zeichen/s</output></label>
           <input id="speed" type="range" min="5" max="80" value="30" step="5">
+          <label><input id="auto-next" type="checkbox"> Nach 2 Sekunden Vergleich automatisch weiter</label>
         </section>
-      </footer>
-    </section>
+    </dialog>
     <section class="result" id="finished" hidden>
       <h2 id="finished-title" tabindex="-1">Deck abgeschlossen</h2>
       <p id="summary"></p>

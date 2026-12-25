@@ -20,6 +20,24 @@ let session = '';
 
 const votesRoute = '/votes-v3';
 const returningKey = 'dialog-swipe:returning-account';
+const autoNextKey = 'dialog-swipe:auto-next';
+const info = el('setup');
+const autoNext = el('auto-next');
+let nextTimer;
+
+function scheduleNext() {
+  clearTimeout(nextTimer);
+  if (autoNext.checked && !info.open && !document.hidden && !el('next').hidden && !el('round').hidden) {
+    nextTimer = setTimeout(() => el('next').click(), 2000);
+  }
+}
+
+autoNext.checked = localStorage.getItem(autoNextKey) === '1';
+autoNext.addEventListener('change', () => localStorage.setItem(autoNextKey, autoNext.checked ? '1' : '0'));
+el('open-info').onclick = () => { info.showModal(); scheduleNext(); };
+el('close-info').onclick = () => info.close();
+info.addEventListener('close', scheduleNext);
+document.addEventListener('visibilitychange', scheduleNext);
 
 async function requestVotes(path = votesRoute, vote) {
   const response = await fetch(`${api}${path}`, {
@@ -135,6 +153,7 @@ function playableDeck() {
 }
 
 function start(deck, deckSource) {
+  clearTimeout(nextTimer);
   cards = deck;
   source = deckSource;
   dimensions = source === publicSource ? missionDimensions : legacyDimensions;
@@ -167,7 +186,6 @@ function showCard(focus = true) {
   el('retry').hidden = true;
   el('save-status').textContent = '';
   el('judgment').hidden = false;
-  el('next-hint').hidden = true;
   el('scales').replaceChildren(...dimensions.map(dimension => scale(dimension)));
   el('text').textContent = '';
   el('reading').scrollTop = 0;
@@ -195,25 +213,20 @@ function scale({ key, label, options, personal }, vote) {
   const title = element('h3', label);
   heading.append(title);
   section.append(heading);
-  if (personal) section.append(element('p', 'Für uns als Dialogmenschen und als Institution. Nur dein Urteil.', 'small'));
   const ticks = element('div', '', 'scale-ticks');
   ticks.append(...options.map(([, name]) => element('span', name)));
   if (vote === undefined) {
     const slider = element('input');
     Object.assign(slider, { type: 'range', min: '0', max: '100', value: '50', id: `position-${key}` });
     slider.setAttribute('aria-label', `${label}: ${options[0][1]} bis ${options[2][1]}`);
-    const value = element('output', '50 / 100');
-    value.htmlFor = slider.id;
     const rail = element('div', '', 'slider-rail');
-    const preview = element('span', '', 'slider-preview');
+    const preview = element('span', slider.value, 'slider-preview');
     preview.setAttribute('aria-hidden', 'true');
     preview.hidden = true;
     slider.addEventListener('input', () => {
-      value.textContent = `${slider.value} / 100`;
       preview.textContent = slider.value;
       rail.style.setProperty('--position', `${slider.value}%`);
     });
-    heading.append(value);
     rail.append(slider, preview);
     section.append(rail, ticks);
     return section;
@@ -317,7 +330,7 @@ function judge() {
   el('scales').querySelectorAll('input').forEach(input => { input.disabled = true; });
   if (account && source === publicSource) {
     el('result-title').textContent = 'Urteil speichern';
-    el('result-title').focus();
+    el('result-title').focus({ preventScroll: true });
     saveVote();
   } else showComparison();
 }
@@ -332,9 +345,9 @@ function showComparison() {
   }));
   el('next').textContent = index + 1 === cards.length ? 'Zum Ergebnis →' : 'Nächste Karte →';
   el('next').hidden = false;
-  el('next-hint').hidden = false;
   el('round').classList.add('showing-results');
-  el('result-title').focus();
+  el('result-title').focus({ preventScroll: true });
+  scheduleNext();
 }
 
 async function saveVote() {
@@ -367,6 +380,7 @@ async function saveVote() {
 el('retry').onclick = saveVote;
 
 el('next').addEventListener('click', () => {
+  clearTimeout(nextTimer);
   index++;
   if (index < cards.length) {
     showCard();
@@ -400,6 +414,7 @@ el('file').addEventListener('change', async event => {
     const deck = parseDeck(await file.text());
     if (id !== importId) return;
     start(deck, 'Lokale Karten');
+    info.close();
     el('deck-error').hidden = true;
     el('chapter').focus();
   } catch (error) {
@@ -448,7 +463,9 @@ round.addEventListener('pointerdown', event => {
   const key = event.clientY < boundary ? 'fit' : 'relevance';
   const slider = answers || text ? null : el(`position-${key}`);
   gesture = { id: event.pointerId, x: event.clientX, y: event.clientY,
-    slider, initial: slider?.valueAsNumber, text, direction: null };
+    slider, initial: slider?.valueAsNumber, text, direction: null,
+    submit: event.clientY >= innerHeight / 3 && event.clientY < innerHeight * 2 / 3,
+    next: el('next').contains(event.target) };
 });
 round.addEventListener('click', event => {
   if (!ignoreClick || event.detail === 0) return;
@@ -497,9 +514,9 @@ window.addEventListener('pointerup', event => {
     ignoreClick = true;
     lastTap = null;
     if (direction === 'up') {
-      if (!answers) judge();
+      if (!answers && released.submit) judge();
       else if (event.pointerType === 'touch') window.scrollBy(0, -dy);
-    } else if (!el('next').hidden) el('next').click();
+    } else if (!el('next').hidden && released.next) el('next').click();
     else if (!answers && slider) {
       scrub(released, dx);
       previewFor(slider).hidden = true;
