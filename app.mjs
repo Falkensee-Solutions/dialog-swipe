@@ -111,6 +111,13 @@ function updateSavedSummary() {
     return formatAverage(dimension.label, gaps);
   });
   el('saved-summary').textContent = `${rated.length}/${publicDeck.length} Karten gespeichert. ${stats.join(' · ')}`;
+  updateSavedCount();
+}
+
+function updateSavedCount() {
+  el('saved-count').textContent = source !== publicSource ? '' : account
+    ? ` · ${publicDeck.length - playableDeck().length} auf GitHub gespeichert`
+    : ' · Gast: nicht gespeichert';
 }
 
 function gap(card, { key, options }, vote) {
@@ -151,6 +158,7 @@ function showCard(focus = true) {
   const deck = source === publicSource ? publicDeck : cards;
   const position = source === publicSource ? deck.findIndex(({ id }) => id === card.id) : index;
   el('progress').textContent = `Karte ${position + 1} / ${deck.length}`;
+  updateSavedCount();
   el('chapter').textContent = card.chapter || 'Unsere Mission';
   el('accessible-text').textContent = card.text;
   el('result-title').textContent = 'Dein Urteil';

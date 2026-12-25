@@ -7,7 +7,7 @@
   <meta name="results-api" content="https://dialog-swipe-api.maphtalith.workers.dev">
   <title>Dialog Swipe – Unsere Mission</title>
   <link rel="stylesheet" href="style.css?v=11">
-  <script type="module" src="app.mjs?v=12"></script>
+  <script type="module" src="app.mjs?v=13"></script>
 </head>
 <body>
   <main class="game">
@@ -20,7 +20,7 @@
       <button id="play-guest" type="button">Ohne Konto spielen</button>
     </div>
     <section aria-label="Spielrunde" id="round" hidden>
-      <div class="hud"><span id="deck"></span><span id="progress" role="status"></span><a href="#setup">Einstellungen</a></div>
+      <div class="hud"><span id="deck"></span><span role="status"><span id="progress"></span><strong id="saved-count"></strong></span><a href="#setup">Einstellungen</a></div>
       <article class="card" id="card" aria-labelledby="chapter">
         <h2 class="eyebrow" id="chapter" tabindex="-1"></h2>
         <div id="reading" class="reading" tabindex="0" aria-label="Kartentext" aria-describedby="reading-hint">

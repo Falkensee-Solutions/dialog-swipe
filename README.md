@@ -27,5 +27,6 @@ Tests: `node --test game.test.mjs worker/index.test.mjs`.
 Nach der Anmeldung speichert das Spiel beide Punkte je Missionskarte unter der unveränderlichen GitHub-Nutzer-ID. Eine bereits gespeicherte Antwort wird nicht überschrieben. Beim Laden werden gespeicherte Karten übersprungen und die durchschnittlichen Abstände beider Skalen angezeigt. Alte Stufen werden dabei als 0, 50 bzw. 100 behandelt. Importierte Karten und Gasturteile werden nicht übertragen. Ausstehende Urteile erst nach der Speicherbestätigung als gespeichert betrachten.
 
 Die Fortschrittsanzeige zeigt die Position der aktuellen Karte im vollständigen Deck, auch wenn bereits bewertete Karten übersprungen werden.
+Daneben steht, wie viele Bewertungen GitHub bestätigt hat. Lokal vorgemerkte oder noch nicht bestätigte Bewertungen erhöhen den Zähler nicht.
 
 Abgegebene Urteile werden im selben Browser bis zur GitHub-Bestätigung pro Konto, Runde und Karte vorgemerkt. Beim nächsten Laden mit demselben Konto werden sie abgeglichen. Wenn der Spielstand nicht geladen werden kann, lässt sich der Abruf wiederholen oder der Gastmodus bewusst starten. Das Löschen der Browserdaten entfernt lokal vorgemerkte Urteile.
